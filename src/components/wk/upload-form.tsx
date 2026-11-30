@@ -8,6 +8,7 @@
 // 4. 多行框不可拖拽高度（resize: none + 自动增高）；
 // 5. 有文件或输入时拦截离开；
 // 6. 选文件前先做类型/大小预校验，错误内联显示，不用整块红条。
+// 7. 由工具箱 iframe 打开时，可直接从工具箱挑一个工程（postMessage，见 @/lib/toolbox-bridge）。
 import { useEffect, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { WkButton, WkField, WkInput, WkSegmented, WkTagInput, WkTextarea } from '@/design'
@@ -15,6 +16,8 @@ import { publishProject } from '@/lib/actions/projects'
 import { parseProjectFile, safeJsonParse } from '@/lib/project/parse'
 import { teamDisplayNames } from '@/lib/project/extract'
 import { PROJECT_TAGS } from '@/lib/consts/project-tags'
+import { useToolboxBridge } from '@/lib/toolbox-bridge'
+import ToolboxProjects from '@/components/wk/toolbox-projects'
 import type { ProjectData } from '@/lib/types/project'
 
 const MAX_BYTES = 8 * 1024 * 1024
@@ -71,6 +74,10 @@ export default function UploadForm({ elements }: { elements?: Record<string, str
     const [submitError, setSubmitError] = useState<string | null>(null)
     const [pending, startTransition] = useTransition()
 
+    /** @desc 工具箱 iframe 桥接：拖拽文件与工具箱工程走同一个 applyText */
+    const bridge = useToolboxBridge({ onFileText: applyText })
+    const error = bridge.error ?? parseError
+
     const expireDate = preset === 'perm' ? '' : preset === 'custom' ? customDate : daysFromNow(Number(preset))
     const dirty = Boolean(meta || title || description || tags.length)
 
@@ -85,7 +92,29 @@ export default function UploadForm({ elements }: { elements?: Record<string, str
         return () => window.removeEventListener('beforeunload', onBeforeUnload)
     }, [dirty])
 
+    /** @desc 把工程文件文本变成预览；上传前只做结构校验，不落库 */
+    function applyText(text: string) {
+        try {
+            const project = parseProjectFile(safeJsonParse(text))
+            setFileText(text)
+            setMeta({
+                name: project.name,
+                bytes: new TextEncoder().encode(text).length,
+                preview: project,
+                names: teamDisplayNames({ slots: project.team, names: project.lockedTeamNames ?? [] })
+            })
+            setTitle('')
+            setDescription('')
+            setParseError(null)
+        } catch (error) {
+            setMeta(null)
+            setFileText('')
+            setParseError(error instanceof Error ? error.message : '解析失败，可能不是工具箱导出的工程文件')
+        }
+    }
+
     function readFile(file: File) {
+        bridge.reset()
         setParseError(null)
         setSubmitError(null)
         if (!/\.json$/i.test(file.name) && file.type !== 'application/json') {
@@ -97,25 +126,7 @@ export default function UploadForm({ elements }: { elements?: Record<string, str
             return
         }
         const reader = new FileReader()
-        reader.onload = () => {
-            const text = String(reader.result ?? '')
-            try {
-                const project = parseProjectFile(safeJsonParse(text))
-                setFileText(text)
-                setMeta({
-                    name: project.name,
-                    bytes: new TextEncoder().encode(text).length,
-                    preview: project,
-                    names: teamDisplayNames({ slots: project.team, names: project.lockedTeamNames ?? [] })
-                })
-                setTitle('')
-                setDescription('')
-            } catch (error) {
-                setMeta(null)
-                setFileText('')
-                setParseError(error instanceof Error ? error.message : '解析失败，可能不是工具箱导出的工程文件')
-            }
-        }
+        reader.onload = () => applyText(String(reader.result ?? ''))
         reader.readAsText(file)
     }
 
@@ -192,14 +203,36 @@ export default function UploadForm({ elements }: { elements?: Record<string, str
                     }}
                 >
                     <p style={{ fontSize: 'var(--wk-t-body)' }}>把工具箱导出的 .json 拖到这里</p>
-                    <WkButton variant="primary" onClick={() => fileRef.current?.click()}>
-                        选择文件
-                    </WkButton>
-                    <p className="wk-meta">工具箱 →「导出工程」得到文件 · 上限 8 MB</p>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
+                        {bridge.embedded && (
+                            <WkButton variant="primary" onClick={bridge.requestProjects} disabled={bridge.loading}>
+                                {bridge.loading ? '读取中…' : '从工具箱上传'}
+                            </WkButton>
+                        )}
+                        <WkButton
+                            variant={bridge.embedded ? 'outline' : 'primary'}
+                            onClick={() => fileRef.current?.click()}
+                        >
+                            选择文件
+                        </WkButton>
+                    </div>
+                    {bridge.projects && (
+                        <ToolboxProjects
+                            projects={bridge.projects}
+                            loading={bridge.loading}
+                            onPick={bridge.requestProject}
+                            onClose={bridge.reset}
+                        />
+                    )}
+                    <p className="wk-meta">
+                        {bridge.embedded
+                            ? '可从工具箱挑一个工程，也可以上传导出文件 · 上限 8 MB'
+                            : '工具箱 →「导出工程」得到文件 · 上限 8 MB'}
+                    </p>
                     {fileInput}
                 </div>
-                {parseError && (
-                    <p style={{ marginTop: 12, color: 'var(--wk-danger)', fontSize: 'var(--wk-t-meta)' }}>{parseError}</p>
+                {error && (
+                    <p style={{ marginTop: 12, color: 'var(--wk-danger)', fontSize: 'var(--wk-t-meta)' }}>{error}</p>
                 )}
             </div>
         )

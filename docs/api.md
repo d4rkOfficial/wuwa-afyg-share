@@ -214,6 +214,27 @@ GET /api/substat-sets?character_name=布兰特&q=布
 
 以上接口与工具箱无耦合，可按需实现或省略。
 
+## 浏览器内桥接（从工具箱上传）
+
+工坊在工具箱的 `<iframe title="椰果工坊">` 里打开时，上传页可以直接取工具箱里的工程，不必先导出文件。这条通道走 `postMessage`，与上面的 HTTP 接口无关。
+
+| 方向 | type | 载荷 |
+| ---- | ---- | ---- |
+| 工坊 → 工具箱 | `coconut:hello` | 无 |
+| 工坊 → 工具箱 | `coconut:request-projects` | 无 |
+| 工坊 → 工具箱 | `coconut:request-project` | `id` |
+| 工具箱 → 工坊 | `coconut:toolbox` | 无 |
+| 工具箱 → 工坊 | `coconut:projects` | `projects[]`：`id` / `name` / `createdAt` / `team` |
+| 工具箱 → 工坊 | `coconut:project` | `id` 加 `payload{name, fileText}`，失败时只带 `error` |
+
+| 项 | 规则 |
+| ---- | ---- |
+| 工坊侧实现 | `src/lib/toolbox-bridge.ts`；只接受 `window.parent` 的消息，不在 iframe 里时不发 `hello`、不显示入口 |
+| 工具箱侧实现 | 只应答本弹窗 iframe 的 `contentWindow`，应答的 `targetOrigin` 取请求的 `event.origin` |
+| 文件格式 | `fileText` 与「工具箱 → 导出工程」一致：`{ version, exportedAt, project }` |
+| 工程范围 | 只列未归档工程；工坊侧 5 秒没有应答即按不可用处理 |
+| 协议文档 | 工具箱 `docs/workshop-frame.md` |
+
 ## 兼容性
 
 - 最小集的两个接口是**稳定契约**：工具箱仅依赖它们完成广场与导入，扩展字段可自由追加。
