@@ -55,6 +55,7 @@ export async function loadEditLocks(supabase?: DbClient): Promise<EditLocksSnaps
         // 缺行同样按锁定处理
         buffSetsLocked: byScope.get('buff_sets') ?? true,
         substatSetsLocked: byScope.get('substat_sets') ?? true,
+        entityInfosLocked: byScope.get('entity_infos') ?? true,
         buffLocks,
         substatLocks
     }
@@ -104,6 +105,18 @@ export async function authorizeBuffEntityEdit(
     if (locks.buffLocks[buffLockKey(entityType, entityName)]) {
         return { ok: false, error: `「${entityName}」的 Buff 集已被管理员锁定，仅管理员可修改` }
     }
+    return { ok: true }
+}
+
+/** @desc 实体 info 的写操作判定（口径同上；不做条目级锁） */
+export async function authorizeEntityInfoEdit(
+    supabase: DbClient,
+    userId: string | undefined | null
+): Promise<EditPermission> {
+    if (!userId) return { ok: false, error: '请先登录' }
+    if (await isAdminUserId(supabase, userId)) return { ok: true }
+    const locks = await loadEditLocks(supabase)
+    if (locks.entityInfosLocked) return { ok: false, error: '实体数据管理已锁定，仅管理员可修改' }
     return { ok: true }
 }
 

@@ -12,22 +12,26 @@ import type { EditScope } from '@/lib/types/db'
 
 const ROWS: Array<{ scope: EditScope; label: string; hint: string }> = [
     { scope: 'buff_sets', label: 'Buff 集', hint: '条目级锁在编辑页逐个实体设置' },
-    { scope: 'substat_sets', label: '标准词条集', hint: '条目级锁在编辑页逐个角色设置' }
+    { scope: 'substat_sets', label: '标准词条集', hint: '条目级锁在编辑页逐个角色设置' },
+    { scope: 'entity_infos', label: '实体数据', hint: '角色 / 武器 / 声骸 / 套装的 info 覆盖' }
 ]
 
 export default function WkLockPopover({
     buffSetsLocked,
-    substatSetsLocked
+    substatSetsLocked,
+    entityInfosLocked
 }: {
     buffSetsLocked: boolean
     substatSetsLocked: boolean
+    entityInfosLocked: boolean
 }) {
     const router = useRouter()
     const [open, setOpen] = useState(false)
     const [pending, startTransition] = useTransition()
     const [locks, setLocks] = useState<Record<EditScope, boolean>>({
         buff_sets: buffSetsLocked,
-        substat_sets: substatSetsLocked
+        substat_sets: substatSetsLocked,
+        entity_infos: entityInfosLocked
     })
     const wrapRef = useRef<HTMLDivElement>(null)
 
@@ -49,7 +53,7 @@ export default function WkLockPopover({
         }
     }, [open])
 
-    const anyLocked = locks.buff_sets || locks.substat_sets
+    const anyLocked = locks.buff_sets || locks.substat_sets || locks.entity_infos
 
     function toggle(scope: EditScope) {
         const next = !locks[scope]

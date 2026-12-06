@@ -176,6 +176,18 @@ export interface StandardSubstatSetRow {
     updated_at: string
 }
 
+// ── 实体 info 覆盖（supabase/migrations/entity-infos.sql）──
+// info 是完整对象（不是补丁）；结构校验见 src/lib/entity-info/validate.ts
+export type EntityInfoType = 'character' | 'weapon' | 'echo' | 'echo-set'
+
+export interface EntityInfoRow {
+    entity_type: EntityInfoType
+    entity_name: string
+    info: Record<string, unknown>
+    updated_by: string | null
+    updated_at: string
+}
+
 export interface AnnouncementRow {
     id: string
     title: string
@@ -185,7 +197,7 @@ export interface AnnouncementRow {
 
 // ── 编辑锁（supabase/migrations/edit-locks.sql）──
 // 全局锁：locked = true 时仅管理员可编辑该域；false 时登录用户都能编辑
-export type EditScope = 'buff_sets' | 'substat_sets'
+export type EditScope = 'buff_sets' | 'substat_sets' | 'entity_infos'
 
 export interface EditLockRow {
     scope: EditScope

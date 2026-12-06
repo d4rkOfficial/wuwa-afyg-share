@@ -1,4 +1,4 @@
-﻿# 部署与运维
+# 部署与运维
 
 本页是椰果工坊的部署、环境配置与运维说明。项目介绍与功能见 [README](../README.md)，接口清单见 [api.md](api.md)。
 
@@ -47,6 +47,10 @@ supabase/migrations/init.sql
 > 同样幂等）。已经部署过的库若不想整份重跑 `init.sql`，只执行这一个文件即可。
 > 没执行时站点会自动退回「仅管理员可编辑」（读不到锁表按锁定处理），不会误放开写权限。
 >
+> **实体 info 覆盖**：`supabase/migrations/entity-infos.sql` 是增量脚本（与 `init.sql` 末尾第 13 节完全一致、
+> 同样幂等）。它依赖 `edit_locks` 与 `domain_edit_locked`，需在 `init.sql` 或 `edit-locks.sql` 之后执行。
+> 未执行时 `/api/game/info` 读不到覆盖表，按「无覆盖」回退上游默认 info，不返回 5xx。
+>
 > **Buff 文件夹 / 全名 / 快照 v2**：`init.sql` 之后必须执行 `supabase/migrations/buff-folders-v2.sql`。
 > 线上旧数据迁移先跑 `scripts/buff-migration/buff-migration.mjs backup / preview`，审阅映射后再执行
 > `.tmp/backups/migrate-buff-folders-*.sql`（预演脚本先跑 `*-dryrun-*.sql`）。
@@ -62,6 +66,8 @@ supabase/migrations/init.sql
 - **关闭**：登录用户都能编辑；被管理员**逐个条目**锁定的实体 / 角色仍然只有管理员能改。
   （条目级锁：Buff 集在实体网格卡片上点锁图标；标准词条集在编辑页的已保存方案列表里点锁图标。）
 - **快照**（根 + 版本链）创建 / 对比 / 恢复 / 删除始终仅管理员。
+- **实体 info 覆盖**（`entity_infos`）：写操作走服务端 Action，当前仅管理员；库级策略同时接受
+  `edit_locks.entity_infos` 关闭后的登录用户，管理页接入后再提供开关。
 
 ## Auth 配置
 

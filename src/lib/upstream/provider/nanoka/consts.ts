@@ -1,6 +1,6 @@
 // ── nanoka 上游常量与版本管理 ───────────────────────────────────────────
 // 仅由 nanoka 适配器使用；base URL 与版本解析都封装在此，不被应用其他层感知。
-// 移植自 wuwa-afyg-tool/src/lib/api/provider/nanoka/consts.ts，去除对 $app/environment 的依赖。
+// 服务端没有 localStorage：版本缓存只写浏览器端，服务端保留进程内版本。
 
 import type { NanokaManifest } from './types'
 
@@ -9,10 +9,31 @@ export const ZH_DATA_BASE = `${NANOKA_BASE}/ww`
 export const ASSET_BASE = `${NANOKA_BASE}/assets/ww`
 
 const VERSION_KEY = 'wuwa-afyg:ww-version'
+const FALLBACK_WW_VERSION = '3.5'
 
 const isBrowser = typeof window !== 'undefined' && typeof window.localStorage !== 'undefined'
 
-let _wwVersion = isBrowser ? window.localStorage.getItem(VERSION_KEY) ?? '3.5' : '3.5'
+/** @desc 浏览器端读取上次使用的版本；服务端或隐私模式下返回 null */
+function readCachedVersion(): string | null {
+    if (!isBrowser) return null
+    try {
+        return window.localStorage.getItem(VERSION_KEY)
+    } catch {
+        return null
+    }
+}
+
+/** @desc 浏览器端写回版本；失败（配额 / 安全限制）时只保留进程内版本 */
+function writeCachedVersion(version: string): void {
+    if (!isBrowser) return
+    try {
+        window.localStorage.setItem(VERSION_KEY, version)
+    } catch {
+        // 忽略存储失败
+    }
+}
+
+let _wwVersion = readCachedVersion() ?? FALLBACK_WW_VERSION
 
 export function getWWVersion() {
     return _wwVersion
@@ -28,7 +49,7 @@ export function resetVersionPromise() {
     _versionPromise = null
 }
 
-// 本地不存在版本服务端点（/api/v1/version/latest）时直接拉 manifest 兜底。
+/** @desc 拉一次 manifest 并把最新版本写进进程内缓存；失败时沿用当前版本 */
 export async function ensureVersion() {
     if (!_versionPromise) {
         _versionPromise = (async () => {
@@ -41,10 +62,10 @@ export async function ensureVersion() {
                 if (text) {
                     const parsed: NanokaManifest | string = JSON.parse(text)
                     _wwVersion = typeof parsed === 'string' ? parsed : (parsed.ww?.latest ?? _wwVersion)
-                    if (isBrowser) window.localStorage.setItem(VERSION_KEY, _wwVersion)
+                    writeCachedVersion(_wwVersion)
                 }
             } catch {
-                // keep fallback
+                // 保留当前版本
             }
         })()
     }
@@ -55,7 +76,7 @@ export async function ensureVersion() {
 
 export async function fetchManifest(): Promise<NanokaManifest> {
     const res = await fetch(`${NANOKA_BASE}/manifest.json`)
-    if (!res.ok) throw new Error('HTTP ' + res.status)
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
     return res.json()
 }
 

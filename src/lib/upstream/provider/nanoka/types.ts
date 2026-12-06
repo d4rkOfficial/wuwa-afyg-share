@@ -1,38 +1,47 @@
 // ── nanoka 原始数据类型 ─────────────────────────────────────────────────
 // 这些类型描述 nanoka.cc 上游文件的具体结构，仅由 nanoka 适配器内部使用。
 // 规范化的应用契约请见 @/lib/upstream/types。
-// 移植自 wuwa-afyg-tool/src/lib/api/provider/nanoka/types.ts。
+
+// ── 多语言文本 ──
+// 列表文件里的名称字段直接按语言平铺（zh/en/ja/ko）；语言目录只有这四种，
+// 其它值由适配器回退中文。
+
+export interface LocalizedText {
+    zh: string
+    en?: string
+    ja?: string
+    ko?: string
+}
 
 // ── List types ──
 
-export interface NanokaCharacter {
+export interface NanokaCharacter extends LocalizedText {
     icon: string
+    /** @desc 立绘资源路径（IconRolePile）；个别角色缺失 */
+    background?: string
     rank: number
     weapon: number
     element: number
-    zh: string
 }
 
-export interface NanokaWeapon {
+export interface NanokaWeapon extends LocalizedText {
     icon: string
     rank: number
     type: number
-    zh: string
 }
 
-export interface NanokaEcho {
+export interface NanokaEcho extends LocalizedText {
     icon: string
     rank: number[]
     group: number[]
     intensity: number
-    zh: string
     phantom?: string
 }
 
 export interface NanokaSonataSet {
     id: number
     icon: string
-    name: { zh: string }
+    name: LocalizedText
     set: Record<string, unknown>
 }
 
@@ -73,6 +82,14 @@ export interface ZhSkillTreeNode {
     }
 }
 
+/** @desc 角色定位标签；color 为不带 # 的 6 位 hex，icon 为 UE 资源路径 */
+export interface ZhCharacterTag {
+    name: string
+    desc: string
+    icon: string
+    color: string
+}
+
 export interface ZhCharacterDetail {
     id: number
     rarity: number
@@ -82,7 +99,7 @@ export interface ZhCharacterDetail {
     desc: string
     icon: string
     stats: Record<string, Record<string, { life: number; atk: number; def: number }>>
-    tag: Record<string, { name: string; desc: string; icon: string; color: string }>
+    tag: Record<string, ZhCharacterTag>
     skill_trees: Record<string, ZhSkillTreeNode>
     chains: Record<
         string,

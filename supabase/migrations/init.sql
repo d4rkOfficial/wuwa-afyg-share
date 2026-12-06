@@ -2,7 +2,8 @@
 -- 椰果工坊 · 数据库初始化 / 升级（单文件，可重复执行）
 --
 -- 内容：用户资料 / 管理员判定 / 工程表 / 计数器与搜索 RPC / 过期清理 /
---       Buff 集 / 标准词条集 / 公告 / Buff 集快照（根 + 版本链） / 管理员权限链 / 批量删除。
+--       Buff 集 / 标准词条集 / 实体 info 覆盖 / 公告 / Buff 集快照（根 + 版本链） /
+--       管理员权限链 / 批量删除。
 -- 评论功能已下线（不建 project_comments 表）。
 --
 -- 适用（两条路径共用本文件，没有增量脚本）：
@@ -1031,4 +1032,67 @@ create policy standard_substat_sets_edit on public.standard_substat_sets
     );
 
 -- 通知 PostgREST 重载 schema 缓存（新表 / 新函数要等缓存刷新后才能经 REST 访问）
+notify pgrst, 'reload schema';
+
+-- ─────────────────────────────────────────────────────────────
+-- 13. 实体 info 覆盖（entity_infos）
+--     有行 = 使用行内 info（source: workshop）；无行 = 上游实时计算（source: upstream）。
+--     info 结构校验在 src/lib/entity-info/validate.ts；写入策略与标准词条集同口径。
+--     本章节与 supabase/migrations/entity-infos.sql 完全一致（后者供已部署的库增量执行）。
+-- ─────────────────────────────────────────────────────────────
+
+create table if not exists public.entity_infos (
+    entity_type text not null check (entity_type in ('character', 'weapon', 'echo', 'echo-set')),
+    entity_name text not null,
+    info        jsonb not null,
+    updated_by  uuid references auth.users (id) on delete set null,
+    updated_at  timestamptz not null default now(),
+    primary key (entity_type, entity_name)
+);
+
+-- 管理页按更新时间倒序列出覆盖行
+create index if not exists entity_infos_updated_idx on public.entity_infos (updated_at desc);
+
+drop trigger if exists entity_infos_set_updated_at on public.entity_infos;
+create trigger entity_infos_set_updated_at
+    before update on public.entity_infos
+    for each row
+    execute function public.set_updated_at ();
+
+alter table public.entity_infos enable row level security;
+
+-- 公开只读：/api/game/info 与页面都要读覆盖行
+drop policy if exists entity_infos_public_read on public.entity_infos;
+create policy entity_infos_public_read on public.entity_infos
+    for select
+    using (true);
+
+-- 写入：管理员，或 entity_infos 全局锁关闭时的登录用户
+drop policy if exists entity_infos_admin_all on public.entity_infos;
+drop policy if exists entity_infos_edit on public.entity_infos;
+create policy entity_infos_edit on public.entity_infos
+    for all to authenticated
+    using (public.is_admin () or not public.domain_edit_locked ('entity_infos'))
+    with check (public.is_admin () or not public.domain_edit_locked ('entity_infos'));
+
+grant select on public.entity_infos to anon, authenticated;
+grant insert, update, delete on public.entity_infos to authenticated;
+grant all on public.entity_infos to service_role;
+
+-- edit_locks 增加 entity_infos scope（初始锁定 = 仅管理员）
+do $$
+begin
+    if exists (select 1 from pg_constraint where conname = 'edit_locks_scope_check') then
+        alter table public.edit_locks drop constraint edit_locks_scope_check;
+    end if;
+end $$;
+
+alter table public.edit_locks
+    add constraint edit_locks_scope_check
+    check (scope in ('buff_sets', 'substat_sets', 'entity_infos'));
+
+insert into public.edit_locks (scope, locked)
+values ('entity_infos', true)
+on conflict (scope) do nothing;
+
 notify pgrst, 'reload schema';

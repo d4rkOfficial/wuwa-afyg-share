@@ -9,7 +9,8 @@
 | 层级 | 接口 | 说明 |
 | ---- | ---- | ---- |
 | **最小集（接入工具箱必须实现）** | `GET /api/public/projects`<br>`GET /share/{code}/download` | 列出工程 + 下载工程。任何自建工坊只要实现这两个接口，椰果工具箱即可完成「工程广场 + 一键导入」全流程 |
-| **扩展集（工具箱可选对接）** | `GET /api/buff-sets`<br>`GET /api/substat-sets` | Buff 集、标准词条集。实现后可被工具箱「从工坊同步」一键拉取；未实现时工具箱使用本地数据与自动生成方案，不影响其它功能 |
+| **扩展集（工具箱强制对接）** | `GET /api/buff-sets`<br>`GET /api/substat-sets` | Buff 集、标准词条集。工具箱启动时自动同步 Buff 集，标准词条按角色拉取；工具箱不提供本地编辑 |
+| **游戏数据** | `GET /api/game/*` | 工具箱的数据源：列表 / 详情 / 批量图片 / 版本。详见下文「游戏数据」 |
 | **可选业务 API（工坊自身业务）** | `POST /api/public/projects`<br>`GET /api/buff-sets/export`<br>`GET /api/char-elements`<br>`POST /api/ai/stream` | 匿名上传、Buff 集 SQL 导出、角色元素速查、AI 流式代理。工具箱**不依赖**这些接口 |
 
 > 结论：想让工具箱连上你的自建工坊，**最少只需实现最小集的两个接口**。
@@ -147,7 +148,7 @@ GET /api/buff-sets?entity_type=character&entity_name=散华&q=攻击
 - `buff_set[].ref.refOwner`：`self` / `owner` = 引用**本角色**面板（角色自身 / 装备者），
   `active` = 引用**出伤者**面板（本次伤害所属角色）。
 
-工具箱用法：「主页 → Buff 集 → 从工坊同步」。同步语义为**按实体整份覆盖**——工坊侧存在的实体会覆盖工具箱内同实体的「工坊来源」数据，工具箱本地自定义的实体不受影响；工坊已下线的实体在工具箱内一并移除。
+工具箱用法：启动时自动请求本接口，成功即整体替换本地缓存；失败沿用上次缓存。工具箱没有 Buff 集编辑入口。
 
 ### 标准词条集
 
@@ -180,6 +181,7 @@ GET /api/substat-sets?character_name=布兰特&q=布
           }
         ]
       },
+      "source": "workshop",
       "updated_at": "2026-01-01T00:00:00.000Z"
     }
   ],
@@ -197,11 +199,99 @@ GET /api/substat-sets?character_name=布兰特&q=布
   - **副主词条**：**按 cost 自动推导**（4 → 攻击 150 / 3 → 攻击 100 / 1 → 生命 2280），请求里的取值会被忽略；
   - **副词条**：只认 `type`，数值会**吸附到最近的合法档位**（档位表与工具箱 `SUBSTAT_TIERS` 一致），单位按词条类型自动。
 - 词条白名单与工具箱一致：副词条 13 项、主词条 12 项（6 种属性伤害加成 + 暴击率/暴击伤害/攻击%/生命%/防御%/共鸣效率；游戏内没有「物理伤害加成」主词条）。
-- 工坊**只收录特殊角色的整份方案**；一般角色的标准 14 词条由工具箱按角色数据本地生成，无需在工坊录入。
+- 数据库没有该角色时，工坊按上游角色 info **即时生成**并返回 `source: "generated"`；工具箱不本地生成。
 - `note` 为内部备注，不对外返回。
-- 工具箱用法：配装页「词条方案 → 工坊同步」，以及首次进入工具箱时的「同步工坊数据」弹窗（与 Buff 集合并询问）。
+- 工具箱用法：打开词条集或套用标准词条时按角色请求；标准方案只读，自定义方案仍可在本地维护。
 
 管理入口：`/edit/substat-sets`（管理员），提供 5 槽位编辑器与 JSON 导入/导出；编辑页里主词条数值与副主词条均自动（只读），副词条数值为档位下拉选择。
+
+## 游戏数据
+
+工具箱的游戏数据全部来自这组接口，前缀 `/api/game`，只支持 `GET` 与 `OPTIONS`。
+
+| 项 | 规则 |
+| -- | ---- |
+| CORS | `Access-Control-Allow-Origin: *`，允许 `GET, OPTIONS` |
+| 语言 | `?lang=zh` / `en` / `ja` / `ko`，缺省 `zh`；上游无该语言时回退中文 |
+| 实体 | `character` / `weapon` / `echo` / `echo-set` |
+| 版本 | 响应 `version` 为上游 manifest 的 `ww.latest` |
+| 缓存 | 列表 / 详情 / 版本：`public, s-maxage=600, stale-while-revalidate=86400`；图片映射：`public, s-maxage=86400` |
+| 错误 | `{ "error": "…" }`；400 参数错、404 实体不存在、502 上游不可用 |
+
+### 列表
+
+```
+GET /api/game/list/character?lang=zh
+```
+
+```json
+{
+  "entity": "character",
+  "lang": "zh",
+  "version": "4.0.0+2",
+  "items": [{ "name": "散华", "star": 4, "element": "冷凝", "weaponType": "迅刀" }]
+}
+```
+
+| 实体 | item 字段 |
+| ---- | --------- |
+| character | `name` `star` `element` `weaponType` |
+| weapon | `name` `star` `weaponType` |
+| echo | `name` `sets` `cost` |
+| echo-set | `name` `pieces` |
+
+### 详情
+
+```
+GET /api/game/info/character/%E6%95%A3%E5%8D%8E?lang=zh
+```
+
+`name` 用 `encodeURIComponent`。响应的 `info` 是完整对象（角色 / 武器 / 声骸 / 套装），类型定义见
+`src/lib/upstream/types.ts`；角色 `info.skills[].damageTypes` 与 `values` 逐行对齐，声骸为 `info.skill.damageTypes`。
+
+| 字段 | 说明 |
+| ---- | ---- |
+| `source` | `upstream` = 上游实时计算；`workshop` = 数据库覆盖行 |
+| `info` | 覆盖行存在时整份使用行内对象，不做字段合并 |
+| `icon` | 实体图标；找不到为空串 |
+| `portrait` | 角色立绘；非角色或找不到为空串 |
+| `recommendedWeapons` | 仅角色返回 |
+
+覆盖行损坏、覆盖表不存在或数据库不可用时回退上游默认 info 并返回 `source: "upstream"`，不返回 5xx。
+
+### 批量图片
+
+```
+GET /api/game/batch-images
+GET /api/game/batch-images?entity=character
+```
+
+不带 `entity` 返回全部映射；带 `entity` 时 `images` 只含该键。允许的键：
+`character` / `weapon` / `echo` / `echo-set` / `tags` / `character-portrait`。
+
+```json
+{
+  "version": "4.0.0+2",
+  "images": {
+    "character": { "散华": "https://…webp" },
+    "tags": { "SP_RoleLabelI8": "https://…webp" },
+    "character-portrait": { "散华": "https://…webp" }
+  }
+}
+```
+
+### 版本
+
+```
+GET /api/game/version/available
+GET /api/game/version/avaliable
+```
+
+`avaliable` 是拼写别名，响应与 `available` 完全一致：
+
+```json
+{ "latest": "4.0.0+2", "available": ["3.8", "4.0.0", "4.0.0+2"] }
+```
 
 ## 可选业务 API
 
@@ -238,5 +328,5 @@ GET /api/substat-sets?character_name=布兰特&q=布
 ## 兼容性
 
 - 最小集的两个接口是**稳定契约**：工具箱仅依赖它们完成广场与导入，扩展字段可自由追加。
-- 扩展集为可选项：接口不可用时工具箱会静默降级（Buff 集用本地数据、标准词条集用本地自动生成方案）。
+- 扩展集为强制对接：工具箱启动时同步 Buff 集；标准词条按角色请求，失败时使用上次缓存。
 - 所有响应错误统一为 `{ "error": "…" }`；未配置 Supabase 时返回 `503`。

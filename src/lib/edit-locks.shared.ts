@@ -10,6 +10,8 @@ export interface EditLockState {
     buffSetsLocked: boolean
     /** @desc 标准词条集全局锁（true = 仅管理员可编辑） */
     substatSetsLocked: boolean
+    /** @desc 实体 info 全局锁（true = 仅管理员可编辑） */
+    entityInfosLocked: boolean
 }
 
 export interface EditLocksSnapshot extends EditLockState {
@@ -25,6 +27,7 @@ export const buffLockKey = (entityType: string, entityName: string): string => `
 export const LOCKED_STATE: EditLocksSnapshot = {
     buffSetsLocked: true,
     substatSetsLocked: true,
+    entityInfosLocked: true,
     buffLocks: {},
     substatLocks: {}
 }
@@ -42,5 +45,8 @@ export function canNonAdminEditSubstat(locks: EditLocksSnapshot, characterName: 
 }
 
 /** @desc 全局锁是否关闭（供页面文案判断「可编辑」） */
-export const isScopeUnlocked = (locks: EditLocksSnapshot, scope: EditScope): boolean =>
-    scope === 'buff_sets' ? !locks.buffSetsLocked : !locks.substatSetsLocked
+export const isScopeUnlocked = (locks: EditLocksSnapshot, scope: EditScope): boolean => {
+    if (scope === 'buff_sets') return !locks.buffSetsLocked
+    if (scope === 'substat_sets') return !locks.substatSetsLocked
+    return !locks.entityInfosLocked
+}

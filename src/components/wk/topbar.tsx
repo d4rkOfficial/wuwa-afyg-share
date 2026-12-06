@@ -24,6 +24,7 @@ export default async function WkTopbar() {
 
     const adminItems = [
         { key: 'projects', label: '工程管理', href: '/admin/projects', icon: 'mdi:clipboard-text-outline' },
+        { key: 'entity-infos', label: '实体数据管理', href: '/edit/entity-infos', icon: 'mdi:database-edit-outline' },
         { key: 'users', label: '管理员管理', href: '/admin/users', icon: 'mdi:account-cog-outline' },
         { key: 'agent', label: 'AI 控制台', href: '/agent/admin', icon: 'mdi:robot-outline' }
     ]
@@ -49,7 +50,7 @@ export default async function WkTopbar() {
                 <span className="wk-spacer" />
 
                 {viewer.isAdmin ? (
-                    /* 窄屏隐藏：三个管理入口已经在左侧「菜单」下拉里了，外面再放一个图标就是重复 */
+                    /* 窄屏隐藏：管理入口已经在左侧「菜单」下拉里了，外面再放一个图标就是重复 */
                     <span className="wk-only-wide">
                         <WkTopbarMenu label="管理" icon="mdi:cog-outline" items={adminItems} size="sm" iconOnly />
                     </span>
@@ -64,6 +65,7 @@ export default async function WkTopbar() {
                     <WkLockPopover
                         buffSetsLocked={viewer.locks.buffSetsLocked}
                         substatSetsLocked={viewer.locks.substatSetsLocked}
+                        entityInfosLocked={viewer.locks.entityInfosLocked}
                     />
                 )}
                 <WkThemeToggle />

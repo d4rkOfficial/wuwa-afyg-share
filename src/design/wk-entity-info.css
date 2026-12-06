@@ -1,0 +1,687 @@
+/* ── 实体 info 工作台 ─────────────────────────────────────────────────────
+   由 /edit/entity-infos 导入。整页锁一屏：顶部工具栏固定，左侧列表与右侧编辑区各自滚动。
+   视觉沿用设计系统 v2：硬阴影、两档圆角、令牌取色，不引入新的字号档位。 */
+
+.wk-ei-shell {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--wk-bg);
+}
+
+/* ── 顶部工具栏 ─────────────────────────────────────────────────────────── */
+.wk-ei-top {
+    display: flex;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--wk-line);
+    background: var(--wk-s1);
+}
+
+.wk-ei-top-title {
+    padding-right: 10px;
+    margin-right: 2px;
+    border-right: 1px solid var(--wk-line);
+    color: var(--wk-fg);
+    font-size: var(--wk-t-lead);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.wk-ei-search {
+    position: relative;
+    display: inline-flex;
+    width: 200px;
+    max-width: 100%;
+    align-items: center;
+}
+
+.wk-ei-search-icon {
+    position: absolute;
+    left: 9px;
+    z-index: 1;
+    color: var(--wk-fg-3);
+    pointer-events: none;
+}
+
+.wk-ei-search-input {
+    padding-left: 30px;
+}
+
+/* ── 左右分栏 ───────────────────────────────────────────────────────────── */
+.wk-ei-body {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+}
+
+.wk-ei-side {
+    display: flex;
+    width: 320px;
+    min-width: 0;
+    flex-shrink: 0;
+    flex-direction: column;
+    border-right: 1px solid var(--wk-line);
+    background: var(--wk-s1);
+}
+
+.wk-ei-side-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--wk-line);
+}
+
+.wk-ei-side-count {
+    color: var(--wk-fg-2);
+    font-size: var(--wk-t-meta);
+    font-weight: 600;
+}
+
+.wk-ei-list {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    flex-direction: column;
+    gap: 2px;
+    overflow-y: auto;
+    padding: 6px;
+}
+
+.wk-ei-item {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid transparent;
+    border-radius: var(--wk-r-1);
+    background: transparent;
+    padding: 6px 8px;
+    color: var(--wk-fg-2);
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
+}
+
+.wk-ei-item:hover {
+    background: var(--wk-s2);
+    color: var(--wk-fg);
+}
+
+.wk-ei-item[data-active='true'] {
+    border-color: var(--wk-ctrl-line);
+    background: var(--wk-s2);
+    color: var(--wk-fg);
+    box-shadow: var(--wk-inset-1);
+}
+
+.wk-ei-item-icon {
+    display: inline-flex;
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border: 1px solid var(--wk-line);
+    border-radius: var(--wk-r-1);
+    background: var(--wk-s2);
+    color: var(--wk-fg-3);
+}
+
+.wk-ei-item-icon img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.wk-ei-item-main {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.wk-ei-item-name {
+    overflow: hidden;
+    font-size: var(--wk-t-body);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wk-ei-item-sub {
+    overflow: hidden;
+    color: var(--wk-fg-3);
+    font-size: var(--wk-t-meta);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wk-ei-item-badges {
+    flex-shrink: 0;
+}
+
+/* ── 右侧编辑区 ─────────────────────────────────────────────────────────── */
+.wk-ei-main {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--wk-bg);
+}
+
+.wk-ei-main-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 16px;
+}
+
+.wk-ei-editor {
+    display: grid;
+    max-width: 1120px;
+    align-content: start;
+    gap: 16px;
+}
+
+.wk-ei-savebar {
+    display: flex;
+    height: 52px;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 8px;
+    padding: 0 12px;
+    border-top: 1px solid var(--wk-line);
+    background: var(--wk-s1);
+}
+
+.wk-ei-readonly-banner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    padding: 8px 12px;
+    border: 1px solid color-mix(in srgb, var(--wk-warn) 45%, transparent);
+    border-radius: var(--wk-r-2);
+    background: color-mix(in srgb, var(--wk-warn) 8%, var(--wk-s1));
+    color: var(--wk-warn);
+    font-size: var(--wk-t-meta);
+}
+
+.wk-ei-error {
+    display: grid;
+    justify-items: start;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid color-mix(in srgb, var(--wk-danger) 45%, transparent);
+    border-radius: var(--wk-r-2);
+    background: var(--wk-s1);
+    color: var(--wk-danger);
+}
+
+.wk-ei-error-text {
+    color: var(--wk-danger);
+    font-size: var(--wk-t-meta);
+}
+
+/* ── 头部 ───────────────────────────────────────────────────────────────── */
+.wk-ei-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--wk-line);
+}
+
+.wk-ei-head-portrait {
+    width: 88px;
+    height: 88px;
+    flex-shrink: 0;
+    overflow: hidden;
+    border: 1px solid var(--wk-line);
+    border-radius: var(--wk-r-2);
+    background: var(--wk-s2);
+    box-shadow: var(--wk-elev-1), var(--wk-inset-2);
+}
+
+.wk-ei-head-portrait img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.wk-ei-head-icon {
+    display: inline-flex;
+    width: 56px;
+    height: 56px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border: 1px solid var(--wk-line);
+    border-radius: var(--wk-r-2);
+    background: var(--wk-s2);
+    color: var(--wk-fg-3);
+    box-shadow: var(--wk-elev-1), var(--wk-inset-2);
+}
+
+.wk-ei-head-icon img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.wk-ei-head-main {
+    display: grid;
+    min-width: 160px;
+    flex: 1;
+    align-content: center;
+    gap: 8px;
+}
+
+.wk-ei-head-name {
+    overflow: hidden;
+    color: var(--wk-fg);
+    font-size: var(--wk-t-sec);
+    font-weight: 600;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wk-ei-head-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.wk-ei-head-fields {
+    display: grid;
+    min-width: min(100%, 360px);
+    flex: 1;
+    gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+
+/* ── 分区 / 字段网格 ───────────────────────────────────────────────────── */
+.wk-ei-section {
+    display: grid;
+    gap: 12px;
+}
+
+.wk-ei-section + .wk-ei-section {
+    padding-top: 16px;
+    border-top: 1px solid var(--wk-line);
+}
+
+.wk-ei-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.wk-ei-section-title {
+    color: var(--wk-fg);
+    font-size: var(--wk-t-lead);
+    font-weight: 600;
+}
+
+.wk-ei-grid {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+/* ── 数组行 ─────────────────────────────────────────────────────────────── */
+.wk-ei-rows {
+    display: grid;
+    gap: 8px;
+}
+
+.wk-ei-row {
+    display: grid;
+    gap: 10px;
+    border: 1px solid var(--wk-line);
+    border-radius: var(--wk-r-2);
+    background: var(--wk-s1);
+    padding: 12px;
+}
+
+.wk-ei-row-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.wk-ei-row-title {
+    color: var(--wk-fg-2);
+    font-size: var(--wk-t-meta);
+    font-weight: 600;
+}
+
+.wk-ei-row-tools {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 2px;
+}
+
+.wk-ei-row-index {
+    color: var(--wk-fg-3);
+    font-size: var(--wk-t-meta);
+    font-variant-numeric: tabular-nums;
+}
+
+.wk-ei-color {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.wk-ei-color-dot {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    border: 1px solid var(--wk-ctrl-line);
+    border-radius: var(--wk-r-1);
+}
+
+.wk-ei-chip-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.wk-ei-chip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.wk-ei-empty-inline {
+    padding: 10px 12px;
+    border: 1px dashed var(--wk-line);
+    border-radius: var(--wk-r-1);
+    color: var(--wk-fg-3);
+    font-size: var(--wk-t-meta);
+}
+
+/* ── 技能手风琴 ─────────────────────────────────────────────────────────── */
+.wk-ei-acc {
+    border: 1px solid var(--wk-line);
+    border-radius: var(--wk-r-2);
+    background: var(--wk-s1);
+    box-shadow: var(--wk-elev-1), var(--wk-inset-2);
+}
+
+.wk-ei-acc + .wk-ei-acc {
+    margin-top: 8px;
+}
+
+.wk-ei-acc-summary {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    list-style: none;
+    cursor: pointer;
+}
+
+.wk-ei-acc-summary::-webkit-details-marker {
+    display: none;
+}
+
+.wk-ei-acc[open] > .wk-ei-acc-summary {
+    border-bottom: 1px solid var(--wk-line);
+}
+
+.wk-ei-acc-index {
+    display: inline-flex;
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--wk-r-1);
+    background: var(--wk-s2);
+    color: var(--wk-fg-2);
+    font-size: var(--wk-t-meta);
+    font-variant-numeric: tabular-nums;
+}
+
+.wk-ei-acc-title {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--wk-fg);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wk-ei-acc-meta {
+    flex-shrink: 0;
+    color: var(--wk-fg-3);
+    font-size: var(--wk-t-meta);
+    white-space: nowrap;
+}
+
+.wk-ei-acc-body {
+    display: grid;
+    gap: 12px;
+    padding: 12px;
+}
+
+.wk-ei-spacer {
+    flex: 1;
+    min-width: 0;
+}
+
+.wk-ei-subhead {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding-top: 4px;
+}
+
+.wk-ei-subtitle {
+    color: var(--wk-fg-2);
+    font-size: var(--wk-t-meta);
+    font-weight: 600;
+}
+
+.wk-ei-note {
+    color: var(--wk-fg-3);
+    font-size: var(--wk-t-meta);
+}
+
+/* ── 倍率表（表头与行共用同一套列模板） ────────────────────────────────── */
+.wk-ei-values {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+}
+
+.wk-ei-value-row {
+    display: grid;
+    min-width: 640px;
+    align-items: start;
+    gap: 6px;
+    grid-template-columns: 24px minmax(84px, 1.1fr) 76px 68px 60px 60px minmax(130px, 1fr) auto;
+}
+
+.wk-ei-value-row--echo {
+    min-width: 560px;
+    grid-template-columns: 24px minmax(96px, 1.1fr) 80px 72px minmax(130px, 1fr) auto;
+}
+
+.wk-ei-value-head {
+    align-items: center;
+    padding: 0 2px;
+    color: var(--wk-fg-3);
+    font-size: var(--wk-t-meta);
+}
+
+/* ── 伤害类型多选 ───────────────────────────────────────────────────────── */
+.wk-ei-damage {
+    position: relative;
+    min-width: 0;
+}
+
+.wk-ei-damage-summary {
+    display: flex;
+    height: var(--wk-h-md);
+    align-items: center;
+    gap: 2px;
+    overflow: hidden;
+    border: 1px solid var(--wk-ctrl-line);
+    border-radius: var(--wk-r-1);
+    background: var(--wk-input);
+    padding: 3px 6px;
+    list-style: none;
+    cursor: pointer;
+    box-shadow: var(--wk-elev-1), var(--wk-inset-1);
+}
+
+.wk-ei-damage-summary::-webkit-details-marker {
+    display: none;
+}
+
+.wk-ei-damage[open] > .wk-ei-damage-summary {
+    border-color: var(--wk-accent);
+}
+
+.wk-ei-damage-chevron {
+    margin-left: auto;
+    flex-shrink: 0;
+    color: var(--wk-fg-3);
+}
+
+.wk-ei-damage-panel {
+    display: grid;
+    gap: 2px 8px;
+    margin-top: 4px;
+    padding: 8px;
+    border: 1px solid var(--wk-line);
+    border-radius: var(--wk-r-1);
+    background: var(--wk-s2);
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+}
+
+.wk-ei-damage-title {
+    padding-bottom: 4px;
+    color: var(--wk-fg-3);
+    font-size: var(--wk-t-meta);
+    grid-column: 1 / -1;
+}
+
+.wk-ei-dtype-chip {
+    display: inline-flex;
+    height: 20px;
+    flex-shrink: 0;
+    align-items: center;
+    border: 1px solid var(--wk-line);
+    border-radius: var(--wk-r-1);
+    background: var(--wk-s1);
+    padding: 0 5px;
+    color: var(--wk-fg-2);
+    font-size: var(--wk-t-meta);
+    white-space: nowrap;
+}
+
+.wk-ei-check {
+    display: flex;
+    min-height: 28px;
+    align-items: center;
+    gap: 6px;
+    color: var(--wk-fg-2);
+    font-size: var(--wk-t-meta);
+    cursor: pointer;
+}
+
+.wk-ei-check input {
+    accent-color: var(--wk-accent-solid);
+}
+
+/* ── 套装加成表 ─────────────────────────────────────────────────────────── */
+.wk-ei-bonuses {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.wk-ei-bonus-row {
+    display: grid;
+    align-items: start;
+    gap: 12px;
+    grid-template-columns: 64px minmax(0, 1fr);
+}
+
+.wk-ei-bonus-key {
+    display: inline-flex;
+    height: var(--wk-h-md);
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--wk-line);
+    border-radius: var(--wk-r-1);
+    background: var(--wk-s2);
+    color: var(--wk-fg-2);
+    font-size: var(--wk-t-meta);
+    white-space: nowrap;
+}
+
+/* ── 窄屏：列表在上、编辑区在下 ─────────────────────────────────────────── */
+@media (max-width: 900px) {
+    .wk-ei-body {
+        flex-direction: column;
+    }
+
+    .wk-ei-side {
+        width: auto;
+        max-height: 240px;
+        border-right: 0;
+        border-bottom: 1px solid var(--wk-line);
+    }
+
+    .wk-ei-search {
+        width: 160px;
+    }
+
+    .wk-ei-head-fields {
+        flex-basis: 100%;
+    }
+}
+
+@media (max-width: 600px) {
+    .wk-ei-top-title {
+        display: none;
+    }
+
+    .wk-ei-search {
+        width: 100%;
+    }
+
+    .wk-ei-savebar {
+        height: auto;
+        flex-wrap: wrap;
+        padding: 8px 12px;
+    }
+}

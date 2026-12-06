@@ -1,6 +1,6 @@
 // 从上游读取实体 info，供 AI 分析。现已统一走 @/lib/upstream 直连上游（nanoka）。
 import type { BuffEntityType } from '@/lib/types/db'
-import { fetchEntityList, fetchEntityInfo, type ToolListEntry } from '@/lib/upstream'
+import { EntityNotFoundError, fetchEntityInfo, fetchEntityList, type ToolListEntry } from '@/lib/upstream'
 
 export type { ToolListEntry }
 
@@ -13,11 +13,17 @@ export function toolEntityName(entityType: BuffEntityType): 'character' | 'weapo
 }
 
 export async function fetchToolList(entityType: BuffEntityType): Promise<ToolListEntry[]> {
-    return fetchEntityList(entityType)
+    return (await fetchEntityList(entityType)).items
 }
 
 export async function fetchToolInfo(entityType: BuffEntityType, entityName: string): Promise<unknown> {
-    return fetchEntityInfo(entityType, entityName)
+    try {
+        return (await fetchEntityInfo(entityType, entityName)).info
+    } catch (error) {
+        // 上游没有该实体：交给 AI 工具回一句「未找到」
+        if (error instanceof EntityNotFoundError) return null
+        throw error
+    }
 }
 
 // 交给 AI 前裁剪噪音字段：

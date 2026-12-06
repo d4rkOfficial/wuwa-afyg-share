@@ -43,10 +43,10 @@ export default function SubstatEditor({
     useEffect(() => {
         let alive = true
         fetchEntityList('character')
-            .then((list) => {
+            .then(({ items }) => {
                 if (!alive) return
                 const names = [
-                    ...new Set(list.map((entry) => entry.name?.trim()).filter((value): value is string => !!value))
+                    ...new Set(items.map((entry) => entry.name?.trim()).filter((value): value is string => !!value))
                 ]
                 setCatalog(names)
             })

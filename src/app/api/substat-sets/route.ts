@@ -1,6 +1,9 @@
 import { createClient, hasEnv } from '@/lib/supabase/server'
 import { CORS_HEADERS, handleOptions } from '@/lib/api/cors'
 import type { EchoPlan, StandardSubstatSetRow } from '@/lib/types/db'
+import type { CharacterInfo } from '@/lib/upstream/types'
+import { fetchEntityInfo } from '@/lib/upstream'
+import { buildStandardPlan } from '@/lib/substat/standard-plan'
 
 export { handleOptions as OPTIONS }
 
@@ -26,9 +29,34 @@ export async function GET(req: Request) {
 
     if (error) return Response.json({ error: error.message }, { status: 500, headers: CORS_HEADERS })
 
-    const substatSets = ((data ?? []) as Omit<StandardSubstatSetRow, 'id' | 'note'>[]).map((row) => ({
+    const rows = (data ?? []) as Omit<StandardSubstatSetRow, 'id' | 'note'>[]
+
+    // 数据库没有该角色时，按上游角色 info 即时生成（工坊是唯一生成入口）
+    if (characterName && rows.length === 0) {
+        try {
+            const result = await fetchEntityInfo('character', characterName, 'zh')
+            const plan = buildStandardPlan(result.info as CharacterInfo)
+            return Response.json(
+                {
+                    substatSets: [
+                        { character_name: characterName, plan, source: 'generated', updated_at: null }
+                    ],
+                    total: 1
+                },
+                { headers: CORS_HEADERS }
+            )
+        } catch {
+            return Response.json(
+                { error: '角色数据上游暂不可用，且工坊没有该角色的标准词条' },
+                { status: 502, headers: CORS_HEADERS }
+            )
+        }
+    }
+
+    const substatSets = rows.map((row) => ({
         character_name: row.character_name,
         plan: (row.plan ?? { slots: [] }) as EchoPlan,
+        source: 'workshop' as const,
         updated_at: row.updated_at
     }))
     return Response.json({ substatSets, total: substatSets.length }, { headers: CORS_HEADERS })
