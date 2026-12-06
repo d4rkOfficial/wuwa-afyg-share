@@ -289,7 +289,7 @@ export const transformCharacterList = (data: Record<string, NanokaCharacter>, la
 
 export const transformWeaponList = (data: Record<string, NanokaWeapon>, lang = 'zh'): Weapon[] =>
     Object.values(data)
-        .filter((w) => localizedText(w, lang))
+        .filter((w) => localizedText(w, lang) && (w.atk ?? 0) > 0)
         .map((w) => ({
             name: localizedText(w, lang),
             star: w.rank,

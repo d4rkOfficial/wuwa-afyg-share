@@ -28,6 +28,8 @@ export interface NanokaWeapon extends LocalizedText {
     icon: string
     rank: number
     type: number
+    /** @desc 90 级基础攻击力；投影/皮肤武器为 0 */
+    atk?: number
 }
 
 export interface NanokaEcho extends LocalizedText {
