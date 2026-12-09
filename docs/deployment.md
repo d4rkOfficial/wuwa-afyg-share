@@ -46,14 +46,13 @@
 | `migrations/entity-infos.sql`     | 实体 info 覆盖表（与 `init.sql` 第 13 节一致）                     | 需 `edit_locks`、`domain_edit_locked`  |
 | `migrations/buff-folders-v2.sql`  | Buff 文件夹、全名与快照 v2                                         | 需 `init.sql`                          |
 
-| 情形                   | 做法                                                                                     |
-| ---------------------- | ---------------------------------------------------------------------------------------- |
-| 全新库                 | 执行一次 `init.sql` 即完成初始化                                                          |
-| 已初始化的库           | 重跑 `init.sql` 即为升级                                                                  |
-| 未执行 `edit-locks.sql` | 站点退回「仅管理员可编辑」：读不到锁表按锁定处理，不放开写权限                              |
-| 未执行 `entity-infos.sql` | `/api/game/info` 读不到覆盖表，按「无覆盖」回退上游默认 info，不返回 5xx                   |
+| 情形                       | 做法                                                                         |
+| -------------------------- | ---------------------------------------------------------------------------- |
+| 全新库                     | 执行一次 `init.sql` 完成初始化（建表 + RLS + RPC + 定时清理）                  |
+| 未执行 `edit-locks.sql`     | 站点按「仅管理员可编辑」运行：读不到锁表按锁定处理，不放开写权限                |
+| 未执行 `entity-infos.sql`   | `/api/game/info` 读不到覆盖表，按「无覆盖」回退上游默认 info，不返回 5xx        |
 
-线上旧数据迁移 Buff 文件夹结构：先跑 `scripts/buff-migration/buff-migration.mjs backup / preview` 审阅映射，再执行 `.tmp/backups/migrate-buff-folders-*.sql`（预演脚本 `*-dryrun-*.sql` 先跑）。
+线上已有数据的 Buff 文件夹结构迁移：先跑 `scripts/buff-migration/buff-migration.mjs backup / preview` 审阅映射，再执行 `.tmp/backups/migrate-buff-folders-*.sql`（预演脚本 `*-dryrun-*.sql` 先跑）。
 
 PostgREST 报 `Could not find the function public.xxx in the schema cache` 时是 schema 缓存未刷新：在 SQL Editor 执行 `notify pgrst, 'reload schema';`，或等几秒重试。
 
@@ -61,12 +60,12 @@ PostgREST 报 `Could not find the function public.xxx in the schema cache` 时�
 
 顶栏右侧的锁图标（仅管理员可见）管理全局编辑锁，三个数据域各一把。
 
-| 状态     | 效果                                                                                       |
-| -------- | ------------------------------------------------------------------------------------------ |
-| 开启     | 对应数据域仅管理员可编辑（默认）                                                            |
-| 关闭     | 登录用户可编辑；被管理员逐个条目锁定的实体与角色仍只有管理员能改（入口：卡片与已保存方案列表上的锁图标） |
-| 实体数据 | 写入按 `entity_infos` 这把锁判定；编辑页当前对非管理员呈现只读界面                          |
-| 快照     | 创建 / 对比 / 恢复 / 合并 / 删除始终仅管理员                                                |
+| 范围       | 规则                                                                                       |
+| ---------- | ------------------------------------------------------------------------------------------ |
+| 全局锁     | 三个域各一把；开启时仅管理员可编辑（默认），关闭后登录用户可编辑                            |
+| 条目级锁   | Buff 集按实体、标准词条集按角色；被单独锁定的条目仍只有管理员能改（入口：卡片与已保存方案列表上的锁图标） |
+| 实体数据   | 写入按 `entity_infos` 这把锁判定；编辑页当前对非管理员呈现只读界面                          |
+| 快照       | 创建 / 对比 / 恢复 / 合并 / 删除始终仅管理员                                                |
 
 ## Auth
 
