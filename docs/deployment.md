@@ -1,82 +1,81 @@
 # 部署与运维
 
-本页是椰果工坊的部署、环境配置与运维说明。项目介绍与功能见 [README](../README.md)，接口清单见 [api.md](api.md)。
+工坊的部署、数据库初始化与运维。项目介绍见 [README](../README.md)，接口见 [api.md](api.md)。
 
 ## 部署到 Cloudflare Workers
 
-基于 `@opennextjs/cloudflare`（支持 Next.js 16，Node runtime）。提交 `master` 后由 Cloudflare **Workers Builds**（连接 GitHub）自动构建部署。
+基于 `@opennextjs/cloudflare`，Next.js 16，Node runtime。提交 `master` 后由 Cloudflare **Workers Builds**（连接 GitHub）自动构建部署。
 
-```bash
-pnpm install
-pnpm preview      # 本地 wrangler 预览（workerd 运行时）
-pnpm deploy       # 构建并直接部署
-pnpm upload       # 构建并上传新版本
-```
+| 命令            | 用途                                    |
+| --------------- | --------------------------------------- |
+| `pnpm install`  | 安装依赖                                |
+| `pnpm preview`  | 本地 wrangler 预览（workerd 运行时）    |
+| `pnpm deploy`   | 构建并直接部署                          |
+| `pnpm upload`   | 构建并上传新版本                        |
 
-关键配置：
+| 配置                        | 内容                                                                                                     |
+| --------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `wrangler.jsonc`            | Worker `wuwa-afyg-share`；`nodejs_compat` + `global_fetch_strictly_public`；静态资源绑定 `ASSETS`；自引用服务 `WORKER_SELF_REFERENCE` |
+| `open-next.config.ts`       | OpenNext 默认配置                                                                                        |
+| `NEXT_PRIVATE_MINIMAL_MODE` | `wrangler.jsonc` 的 vars 置 `1`，规避 Next `getMiddlewareManifest()` 在 workerd 的动态 `require` 报错（OpenNext #1232） |
+| `public/_headers`           | `/_next/static` 长缓存一年，`/icons` 缓存一周                                                            |
 
-- `wrangler.jsonc` — Worker 名 `wuwa-afyg-share`，`nodejs_compat` + `global_fetch_strictly_public`，静态资源 assets 绑定
-- `open-next.config.ts` — OpenNext 默认配置
-- `NEXT_PRIVATE_MINIMAL_MODE=1`（`wrangler.jsonc` vars）— 规避 Next `getMiddlewareManifest()` 在 workerd 的动态 `require` 报错（OpenNext 已知问题 #1232）
-- **不使用 Node proxy/middleware**：OpenNext 暂不支持 Node middleware（Next 16 `proxy.ts` / `middleware.ts` 均强制 Node runtime）。登录保护与首次设用户名校验已下沉到 `/me`、`/upload` 页面 server 组件；Supabase session 过期后需重新登录
-- `public/_headers` — `/_next/static` 静态资源长缓存
+登录保护与首次设用户名校验在 `/me`、`/upload` 页面的 server 组件里完成：OpenNext 不支持 Node middleware，而 Next 16 的 `proxy.ts` / `middleware.ts` 强制 Node runtime。Supabase session 过期后需重新登录。
 
-环境变量（Cloudflare Dashboard → Worker → Settings → Variables）：
+环境变量在 Cloudflare Dashboard → Worker → Settings → Variables 配置：
 
-- **Build 变量**：`NEXT_PUBLIC_SUPABASE_URL`、`NEXT_PUBLIC_SUPABASE_ANON_KEY`、`NEXT_PUBLIC_SITE_URL=https://wuwa-afyg-share.200503.xyz`
-- **Runtime 变量**：同上 + `SUPABASE_SERVICE_ROLE_KEY`
+| 变量                            | 范围            | 来源                              |
+| ------------------------------- | --------------- | --------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`      | Build + Runtime | Supabase → Settings → API         |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Build + Runtime | Supabase → Settings → API         |
+| `NEXT_PUBLIC_SITE_URL`          | Build + Runtime | 站点地址                          |
+| `SUPABASE_SERVICE_ROLE_KEY`     | 仅 Runtime      | Supabase → Settings → API         |
 
-自定义域名：`wuwa-afyg-share.200503.xyz`（Worker → Domains & Routes；DNS 在阿里云，CNAME 指向 Worker 端点）。
+`SUPABASE_SERVICE_ROLE_KEY` 只给服务端用（匿名上传写库），不下发到浏览器。
 
-## 数据库初始化与升级
+自定义域名 `wuwa-afyg-share.200503.xyz` 在 Worker → Domains & Routes 绑定，DNS 侧 CNAME 指向 Worker 端点。
 
-在 [Supabase](https://supabase.com/dashboard) 创建项目后，在 **SQL Editor** 执行：
+## 数据库初始化
 
-```
-supabase/migrations/init.sql
-```
+在 [Supabase](https://supabase.com/dashboard) 建项目后，按顺序在 **SQL Editor** 执行迁移脚本。`init.sql` 可重复执行，已初始化的库重跑即为升级。
 
-> 单文件全量脚本（建表 + RLS + 策略 + RPC + 定时清理），**全部语句幂等，可重复执行**：
->
-> - **全新库**：执行一次即完成初始化。
-> - **已初始化的库**：直接重跑同一个文件就是升级（正常无需增量脚本）。
->
-> 唯一需要单独执行的是「设置首个管理员」这类一次性人工操作（见下）。
->
-> 例外：`supabase/migrations/edit-locks.sql` 是**编辑锁**功能的增量脚本（与 `init.sql` 末尾第 12 节完全一致、
-> 同样幂等）。已经部署过的库若不想整份重跑 `init.sql`，只执行这一个文件即可。
-> 没执行时站点会自动退回「仅管理员可编辑」（读不到锁表按锁定处理），不会误放开写权限。
->
-> **实体 info 覆盖**：`supabase/migrations/entity-infos.sql` 是增量脚本（与 `init.sql` 末尾第 13 节完全一致、
-> 同样幂等）。它依赖 `edit_locks` 与 `domain_edit_locked`，需在 `init.sql` 或 `edit-locks.sql` 之后执行。
-> 未执行时 `/api/game/info` 读不到覆盖表，按「无覆盖」回退上游默认 info，不返回 5xx。
->
-> **Buff 文件夹 / 全名 / 快照 v2**：`init.sql` 之后必须执行 `supabase/migrations/buff-folders-v2.sql`。
-> 线上旧数据迁移先跑 `scripts/buff-migration/buff-migration.mjs backup / preview`，审阅映射后再执行
-> `.tmp/backups/migrate-buff-folders-*.sql`（预演脚本先跑 `*-dryrun-*.sql`）。
->
-> 跑完后若 PostgREST 仍报 `Could not find the function public.xxx in the schema cache`，
-> 是 schema 缓存未刷新：在 SQL Editor 执行 `notify pgrst, 'reload schema';`，或等几秒重试。
+| 脚本                              | 内容                                                              | 依赖                                   |
+| --------------------------------- | ----------------------------------------------------------------- | -------------------------------------- |
+| `migrations/init.sql`             | 建表 + RLS + 策略 + RPC + 定时清理，单文件全量                     | 无                                     |
+| `migrations/edit-locks.sql`       | 编辑锁（与 `init.sql` 第 12 节一致），已跑过 `init.sql` 可单独执行 | 无                                     |
+| `migrations/entity-infos.sql`     | 实体 info 覆盖表（与 `init.sql` 第 13 节一致）                     | 需 `edit_locks`、`domain_edit_locked`  |
+| `migrations/buff-folders-v2.sql`  | Buff 文件夹、全名与快照 v2                                         | 需 `init.sql`                          |
+
+| 情形                   | 做法                                                                                     |
+| ---------------------- | ---------------------------------------------------------------------------------------- |
+| 全新库                 | 执行一次 `init.sql` 即完成初始化                                                          |
+| 已初始化的库           | 重跑 `init.sql` 即为升级                                                                  |
+| 未执行 `edit-locks.sql` | 站点退回「仅管理员可编辑」：读不到锁表按锁定处理，不放开写权限                              |
+| 未执行 `entity-infos.sql` | `/api/game/info` 读不到覆盖表，按「无覆盖」回退上游默认 info，不返回 5xx                   |
+
+线上旧数据迁移 Buff 文件夹结构：先跑 `scripts/buff-migration/buff-migration.mjs backup / preview` 审阅映射，再执行 `.tmp/backups/migrate-buff-folders-*.sql`（预演脚本 `*-dryrun-*.sql` 先跑）。
+
+PostgREST 报 `Could not find the function public.xxx in the schema cache` 时是 schema 缓存未刷新：在 SQL Editor 执行 `notify pgrst, 'reload schema';`，或等几秒重试。
 
 ## 编辑锁
 
-首页底部（全站 footer）有管理员可见的「编辑锁」开关，两个域各一把：
+顶栏右侧的锁图标（仅管理员可见）管理全局编辑锁，三个数据域各一把。
 
-- **开启**（默认）：Buff 集 / 标准词条集仅管理员可编辑 —— 与历史行为完全一致。
-- **关闭**：登录用户都能编辑；被管理员**逐个条目**锁定的实体 / 角色仍然只有管理员能改。
-  （条目级锁：Buff 集在实体网格卡片上点锁图标；标准词条集在编辑页的已保存方案列表里点锁图标。）
-- **快照**（根 + 版本链）创建 / 对比 / 恢复 / 删除始终仅管理员。
-- **实体 info 覆盖**（`entity_infos`）：写操作走服务端 Action，当前仅管理员；库级策略同时接受
-  `edit_locks.entity_infos` 关闭后的登录用户，管理页接入后再提供开关。
+| 状态     | 效果                                                                                       |
+| -------- | ------------------------------------------------------------------------------------------ |
+| 开启     | 对应数据域仅管理员可编辑（默认）                                                            |
+| 关闭     | 登录用户可编辑；被管理员逐个条目锁定的实体与角色仍只有管理员能改（入口：卡片与已保存方案列表上的锁图标） |
+| 实体数据 | 写入按 `entity_infos` 这把锁判定；编辑页当前对非管理员呈现只读界面                          |
+| 快照     | 创建 / 对比 / 恢复 / 合并 / 删除始终仅管理员                                                |
 
-## Auth 配置
+## Auth
 
-开启 Auth 提供商（Dashboard → Authentication → Providers）：
-
-- GitHub（可选）
-- Email（邮箱魔法链接，必须）
-
-在 **URL Configuration** 中把 `Site URL` 设为你的站点地址，并把 `http://localhost:3000` 加入 `Redirect URLs`。
+| 项             | 内容                                                                              |
+| -------------- | --------------------------------------------------------------------------------- |
+| 提供商         | GitHub（可选）、Email 邮箱魔法链接（必须）                                          |
+| Site URL       | 站点地址                                                                          |
+| Redirect URLs  | 站点地址 + `http://localhost:3000`                                                 |
+| 回调           | `/auth/callback`：`code` 走 OAuth 换会话，`token_hash` + `type` 走魔法链接校验，成功后跳 `next` |
 
 ## 本地开发
 
@@ -86,15 +85,9 @@ pnpm install
 pnpm dev
 ```
 
-`.env.local` 需要填写：
+`.env.local` 需要填 `NEXT_PUBLIC_SUPABASE_URL`、`NEXT_PUBLIC_SUPABASE_ANON_KEY`、`NEXT_PUBLIC_SITE_URL`（本地默认 `http://localhost:3000`）。
 
-| 变量 | 说明 |
-| ---- | ---- |
-| `NEXT_PUBLIC_SUPABASE_URL` | Dashboard → Settings → API |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Dashboard → Settings → API |
-| `NEXT_PUBLIC_SITE_URL` | 站点地址（本地默认 `http://localhost:3000`） |
-
-## 设置首个管理员
+## 首个管理员
 
 执行后立即生效：
 
@@ -103,15 +96,26 @@ update public.profiles p set is_admin = true
 from auth.users u
 where u.id = p.id and u.email = 'you@example.com';
 
--- 若需其成为根管理员（不可被页面撤销），执行回填语句：
+-- 根管理员不可被页面撤销：回填授权记录
 insert into public.admin_grants (grantee_id, granted_by)
 select id, null from public.profiles
 where is_admin and id not in (select grantee_id from public.admin_grants)
 on conflict do nothing;
 ```
 
-## 免费档注意事项
+其余管理员在 `/admin/users` 按用户名授权，撤销时连坐收回其授出的权限。
 
-- Supabase 免费项目闲置 **1 周** 会自动暂停，建议配置定时任务（如 GitHub Actions）定期发起一次请求保活。
-- Cloudflare Workers **免费档 Worker 体积上限 3 MiB（gzip）**，付费档 10 MiB；构建后 `wrangler deploy` 会显示 gzip 体积，超限需升级付费档或精简依赖。
-- 匿名上传的工程默认短有效期（10 分钟），正式分享请登录后上传。
+## 免费档
+
+| 项        | 说明                                                                                   |
+| --------- | -------------------------------------------------------------------------------------- |
+| Supabase  | 免费项目闲置一周自动暂停；[keep-alive.yml](../.github/workflows/keep-alive.yml) 每天定时请求站点保活 |
+| Workers   | 免费档 Worker 体积上限 3 MiB（gzip），付费档 10 MiB；`wrangler deploy` 会打印 gzip 体积   |
+| 匿名上传  | 默认 10 分钟有效期，正式分享请登录后上传                                                |
+
+## 完成检查
+
+| 序 | 命令             |
+| -- | ---------------- |
+| 1  | `pnpm lint`      |
+| 2  | `pnpm check:all` |
