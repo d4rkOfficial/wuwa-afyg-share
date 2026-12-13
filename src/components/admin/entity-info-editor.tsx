@@ -59,6 +59,10 @@ export interface EntityInfoEditorProps {
     /** @desc 实体 info 编辑域是否处于锁定状态（仅用于文案） */
     locked: boolean
     title: string
+    /** @desc 图鉴纠错深链带入的初始实体类型（须是合法 GameEntity，否则忽略） */
+    initialEntity?: string
+    /** @desc 图鉴纠错深链带入的初始实体名 */
+    initialName?: string
 }
 
 type SourceFilter = 'all' | 'covered' | 'default'
@@ -162,16 +166,24 @@ export default function EntityInfoEditor({
     icons,
     canEdit,
     locked,
-    title
+    title,
+    initialEntity,
+    initialName
 }: EntityInfoEditorProps) {
     const [pending, startTransition] = useTransition()
 
-    const initialSelected =
-        lists.character?.[0]?.name ??
-        overrideRows.find((row) => row.entity_type === 'character')?.entity_name ??
+    // 图鉴纠错深链：类型合法则用深链的实体类型与名字，否则回退到默认的第一项
+    const linkedType: GameEntity =
+        initialEntity && GAME_ENTITIES.includes(initialEntity as GameEntity)
+            ? (initialEntity as GameEntity)
+            : 'character'
+    const fallbackSelected =
+        lists[linkedType]?.[0]?.name ??
+        overrideRows.find((row) => row.entity_type === linkedType)?.entity_name ??
         null
+    const initialSelected = initialName || fallbackSelected
 
-    const [entityType, setEntityType] = useState<GameEntity>('character')
+    const [entityType, setEntityType] = useState<GameEntity>(linkedType)
     const [search, setSearch] = useState('')
     const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all')
     const [selected, setSelected] = useState<string | null>(initialSelected)
