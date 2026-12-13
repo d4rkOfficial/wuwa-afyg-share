@@ -1,20 +1,21 @@
 'use server'
 
 // 编辑锁的管理端开关（仅管理员）：
-// - 全局锁：buff 集 / 标准词条集各一把
-// - 条目级锁：某个 buff 实体、某个角色的标准词条集
+// - 全局锁：buff 集 / 标准词条集 / 实体数据各一把
+// - 条目级锁：某个 buff 实体、某个角色的标准词条集、某个实体的 info
 // 写库后刷新相关页面，让首页顶部「（可编辑）」与编辑页权限立即跟着变。
 
 import { revalidatePath } from 'next/cache'
 import { requireAdmin } from '@/lib/supabase/admin'
 import { BUFF_ENTITY_TYPES } from '@/lib/consts/buff-zones'
+import { isGameEntity } from '@/lib/upstream/types'
 import type { BuffEntityType, EditScope } from '@/lib/types/db'
 
 export interface ActionResult {
     error?: string
 }
 
-const SCOPES: readonly EditScope[] = ['buff_sets', 'substat_sets']
+const SCOPES: readonly EditScope[] = ['buff_sets', 'substat_sets', 'entity_infos']
 
 function refreshEditLockPaths() {
     revalidatePath('/')
@@ -22,6 +23,7 @@ function refreshEditLockPaths() {
     revalidatePath('/substat-sets')
     revalidatePath('/edit/buff-sets')
     revalidatePath('/edit/substat-sets')
+    revalidatePath('/edit/entity-infos')
 }
 
 async function withAdmin() {
@@ -92,6 +94,32 @@ export async function setSubstatSetLock(characterName: string, locked: boolean):
     const query = locked
         ? auth.supabase.from('substat_set_locks').upsert({ character_name: name, locked: true }, { onConflict: 'character_name' })
         : auth.supabase.from('substat_set_locks').delete().eq('character_name', name)
+    const { error } = await query
+    if (error) return { error: friendlyLockError(error.message) }
+
+    refreshEditLockPaths()
+    return {}
+}
+
+/** @desc 锁定 / 解锁某个实体的 info（条目级），entityType 须是合法 GameEntity */
+export async function setEntityInfoLock(
+    entityType: string,
+    entityName: string,
+    locked: boolean
+): Promise<ActionResult> {
+    if (!isGameEntity(entityType)) return { error: '无效的实体类型' }
+    const name = typeof entityName === 'string' ? entityName.trim().slice(0, 60) : ''
+    if (!name) return { error: '实体名不能为空' }
+
+    const auth = await withAdmin()
+    if (auth.error || !auth.supabase) return { error: auth.error ?? '无权限' }
+
+    // 解锁时直接删行（读侧只看 locked=true 的行）
+    const query = locked
+        ? auth.supabase
+              .from('entity_info_locks')
+              .upsert({ entity_type: entityType, entity_name: name, locked: true }, { onConflict: 'entity_type,entity_name' })
+        : auth.supabase.from('entity_info_locks').delete().eq('entity_type', entityType).eq('entity_name', name)
     const { error } = await query
     if (error) return { error: friendlyLockError(error.message) }
 

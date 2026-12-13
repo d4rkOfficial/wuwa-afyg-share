@@ -607,3 +607,65 @@ body:has(.wk-workbench) footer {
     gap: 12px;
     padding: 0 12px 12px;
 }
+
+/* ── Buff 编辑台移动端 ────────────────────────────────────────────────────
+   标签栏可横向滚动；实体头允许换行；窄屏把「未保存」提示收进滚动区外，
+   给标签本身留出更多可点面积。 */
+@media (max-width: 900px), (orientation: portrait) {
+    .wk-buff-entity-head {
+        gap: 6px;
+        padding: 8px 10px;
+    }
+
+    .wk-buff-entity-head h2 {
+        max-width: 46vw;
+    }
+
+    .wk-tabs {
+        min-height: 38px;
+        height: auto;
+    }
+
+    .wk-tab {
+        max-width: 160px;
+        min-height: 36px;
+    }
+
+    .wk-tab-name {
+        max-width: 120px;
+    }
+
+    .wk-tab-add {
+        min-width: 38px;
+    }
+
+    .wk-tabs-note {
+        display: none;
+    }
+}
+
+@media (max-width: 600px) {
+    .wk-buff-entity-head h2 {
+        max-width: 40vw;
+    }
+
+    /* 快照动作在极窄屏缩成图标，避免把标签栏挤出视口 */
+    .wk-tabs-actions {
+        padding: 0 4px;
+    }
+
+    .wk-workbench-empty {
+        margin: 6px;
+    }
+
+    .wk-workbench-empty-head {
+        height: auto;
+        min-height: 48px;
+        flex-wrap: wrap;
+        padding: 8px 12px;
+    }
+
+    .wk-workbench-empty-body {
+        padding: 18px;
+    }
+}

@@ -206,6 +206,40 @@
     background: var(--wk-s1);
 }
 
+/* 条目级锁开关（仅管理员可见）：保存条左侧的锁定/解锁按钮 */
+.wk-ei-lock-toggle {
+    display: inline-flex;
+    min-height: 28px;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 4px;
+    border: 1px solid var(--wk-ctrl-line);
+    border-radius: var(--wk-r-1);
+    background: var(--wk-s2);
+    padding: 0 8px;
+    color: var(--wk-fg-2);
+    font-family: inherit;
+    font-size: var(--wk-t-meta);
+    box-shadow: var(--wk-elev-1), var(--wk-inset-1);
+    cursor: pointer;
+    transition: color 120ms ease-out, border-color 120ms ease-out;
+}
+
+.wk-ei-lock-toggle:hover:not(:disabled) {
+    color: var(--wk-accent-text);
+    border-color: var(--wk-accent);
+}
+
+.wk-ei-lock-toggle[aria-pressed='true'] {
+    color: var(--wk-accent-text);
+    border-color: var(--wk-accent);
+}
+
+.wk-ei-lock-toggle:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
 .wk-ei-readonly-banner {
     display: flex;
     align-items: center;
@@ -656,9 +690,34 @@
 
     .wk-ei-side {
         width: auto;
-        max-height: 240px;
+        max-height: 200px;
         border-right: 0;
         border-bottom: 1px solid var(--wk-line);
+    }
+
+    /* 窄屏列表改成横向滑动的一行实体，点选更快，不再占满半屏 */
+    .wk-ei-list {
+        flex-direction: row;
+        gap: 6px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        padding: 6px;
+        scrollbar-width: thin;
+    }
+
+    .wk-ei-item {
+        width: auto;
+        min-width: 132px;
+        max-width: 180px;
+        flex-shrink: 0;
+    }
+
+    .wk-ei-item-badges {
+        display: none;
+    }
+
+    .wk-ei-main-scroll {
+        padding: 12px;
     }
 
     .wk-ei-search {
@@ -671,17 +730,58 @@
 }
 
 @media (max-width: 600px) {
+    .wk-ei-top {
+        gap: 6px;
+        padding: 6px 8px;
+    }
+
     .wk-ei-top-title {
+        display: none;
+    }
+
+    /* 两组页签在超窄屏各自可横向滚动，避免互相挤压 */
+    .wk-ei-seg-wrap {
+        max-width: 100%;
+        min-width: 0;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .wk-ei-seg-wrap::-webkit-scrollbar {
         display: none;
     }
 
     .wk-ei-search {
         width: 100%;
+        flex-basis: 100%;
+    }
+
+    .wk-ei-main-scroll {
+        padding: 10px;
+    }
+
+    .wk-ei-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .wk-ei-head-portrait,
+    .wk-ei-head-icon {
+        width: 64px;
+        height: 64px;
     }
 
     .wk-ei-savebar {
         height: auto;
         flex-wrap: wrap;
-        padding: 8px 12px;
+        gap: 6px;
+        padding: 8px 10px;
+    }
+
+    .wk-ei-savebar .wk-ei-note {
+        flex-basis: 100%;
+    }
+
+    .wk-ei-lock-toggle span {
+        display: none;
     }
 }

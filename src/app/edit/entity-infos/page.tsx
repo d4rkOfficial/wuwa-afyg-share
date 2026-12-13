@@ -61,8 +61,8 @@ export default async function EditEntityInfosPage({
     }
 
     const { isAdmin, locks } = await getViewerLocks()
-    // 编辑锁：管理员始终可写；entity_infos 锁关闭时登录用户可写。
-    // 当前写入 action 仍只 requireAdmin，因此非管理员一律按只读界面呈现。
+    // 编辑锁：管理员始终可写；entity_infos 全局锁关闭且该实体未被单独锁定时登录用户可写。
+    // 条目级锁随实体在编辑器内逐条判定，这里只下发全局可写位与锁快照。
     const scopeUnlocked = isScopeUnlocked(locks, 'entity_infos')
     const canEdit = isAdmin || scopeUnlocked
 
@@ -120,8 +120,10 @@ export default async function EditEntityInfosPage({
                         listErrors={listErrors}
                         overrideRows={overrideRows}
                         icons={icons}
+                        isAdmin={isAdmin}
                         canEdit={canEdit}
                         locked={!scopeUnlocked}
+                        entityInfoLocks={locks.entityInfoLocks}
                         title={isAdmin ? '实体数据管理' : '实体数据查看'}
                         initialEntity={initial.entity}
                         initialName={initial.name}

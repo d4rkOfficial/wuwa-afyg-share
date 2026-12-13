@@ -19,17 +19,23 @@ export interface EditLocksSnapshot extends EditLockState {
     buffLocks: Record<string, boolean>
     /** @desc 被单独锁定的标准词条集角色 */
     substatLocks: Record<string, boolean>
+    /** @desc 被单独锁定的实体 info（key = `类型/名称`） */
+    entityInfoLocks: Record<string, boolean>
 }
 
 /** @desc buff 实体的锁 key（`类型/名称`，与页面里的实体 key 同形） */
 export const buffLockKey = (entityType: string, entityName: string): string => `${entityType}/${entityName}`
+
+/** @desc 实体 info 的锁 key（`类型/名称`） */
+export const entityInfoLockKey = (entityType: string, entityName: string): string => `${entityType}/${entityName}`
 
 export const LOCKED_STATE: EditLocksSnapshot = {
     buffSetsLocked: true,
     substatSetsLocked: true,
     entityInfosLocked: true,
     buffLocks: {},
-    substatLocks: {}
+    substatLocks: {},
+    entityInfoLocks: {}
 }
 
 /** @desc 某个 buff 实体当前是否可被「非管理员」编辑 */
@@ -42,6 +48,12 @@ export function canNonAdminEditBuff(locks: EditLocksSnapshot, entityType: string
 export function canNonAdminEditSubstat(locks: EditLocksSnapshot, characterName: string): boolean {
     if (locks.substatSetsLocked) return false
     return !locks.substatLocks[characterName]
+}
+
+/** @desc 某个实体 info 当前是否可被「非管理员」编辑 */
+export function canNonAdminEditEntityInfo(locks: EditLocksSnapshot, entityType: string, entityName: string): boolean {
+    if (locks.entityInfosLocked) return false
+    return !locks.entityInfoLocks[entityInfoLockKey(entityType, entityName)]
 }
 
 /** @desc 全局锁是否关闭（供页面文案判断「可编辑」） */

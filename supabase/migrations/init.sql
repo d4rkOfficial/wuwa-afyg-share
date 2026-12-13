@@ -931,8 +931,17 @@ create table if not exists public.substat_set_locks (
     locked         boolean not null default true
 );
 
+-- 实体 info 条目级锁：按「实体类型 + 实体名」
+create table if not exists public.entity_info_locks (
+    entity_type text not null check (entity_type in ('character', 'weapon', 'echo', 'echo-set')),
+    entity_name text not null,
+    locked      boolean not null default true,
+    primary key (entity_type, entity_name)
+);
+
 alter table public.buff_set_locks enable row level security;
 alter table public.substat_set_locks enable row level security;
+alter table public.entity_info_locks enable row level security;
 
 -- 公开只读：站点要渲染「哪些条目被锁」，RLS 策略里也要读它
 drop policy if exists buff_set_locks_public_read on public.buff_set_locks;
@@ -942,6 +951,11 @@ create policy buff_set_locks_public_read on public.buff_set_locks
 
 drop policy if exists substat_set_locks_public_read on public.substat_set_locks;
 create policy substat_set_locks_public_read on public.substat_set_locks
+    for select
+    using (true);
+
+drop policy if exists entity_info_locks_public_read on public.entity_info_locks;
+create policy entity_info_locks_public_read on public.entity_info_locks
     for select
     using (true);
 
@@ -957,9 +971,15 @@ create policy substat_set_locks_admin_write on public.substat_set_locks
     using (public.is_admin ())
     with check (public.is_admin ());
 
-grant select on public.buff_set_locks, public.substat_set_locks to anon, authenticated;
-grant insert, update, delete on public.buff_set_locks, public.substat_set_locks to authenticated;
-grant all on public.buff_set_locks, public.substat_set_locks to service_role;
+drop policy if exists entity_info_locks_admin_write on public.entity_info_locks;
+create policy entity_info_locks_admin_write on public.entity_info_locks
+    for all to authenticated
+    using (public.is_admin ())
+    with check (public.is_admin ());
+
+grant select on public.buff_set_locks, public.substat_set_locks, public.entity_info_locks to anon, authenticated;
+grant insert, update, delete on public.buff_set_locks, public.substat_set_locks, public.entity_info_locks to authenticated;
+grant all on public.buff_set_locks, public.substat_set_locks, public.entity_info_locks to service_role;
 
 -- 3. 判定函数：全局锁是否开启（security definer：策略里调用不触发 RLS 递归）
 create or replace function public.domain_edit_locked (p_scope text)
@@ -1067,13 +1087,35 @@ create policy entity_infos_public_read on public.entity_infos
     for select
     using (true);
 
--- 写入：管理员，或 entity_infos 全局锁关闭时的登录用户
+-- 写入：管理员，或 entity_infos 全局锁关闭且该实体未被单独锁定的登录用户
 drop policy if exists entity_infos_admin_all on public.entity_infos;
 drop policy if exists entity_infos_edit on public.entity_infos;
 create policy entity_infos_edit on public.entity_infos
     for all to authenticated
-    using (public.is_admin () or not public.domain_edit_locked ('entity_infos'))
-    with check (public.is_admin () or not public.domain_edit_locked ('entity_infos'));
+    using (
+        public.is_admin ()
+        or (
+            not public.domain_edit_locked ('entity_infos')
+            and not coalesce ((
+                select l.locked
+                from public.entity_info_locks l
+                where l.entity_type = entity_infos.entity_type
+                  and l.entity_name = entity_infos.entity_name
+            ), false)
+        )
+    )
+    with check (
+        public.is_admin ()
+        or (
+            not public.domain_edit_locked ('entity_infos')
+            and not coalesce ((
+                select l.locked
+                from public.entity_info_locks l
+                where l.entity_type = entity_infos.entity_type
+                  and l.entity_name = entity_infos.entity_name
+            ), false)
+        )
+    );
 
 grant select on public.entity_infos to anon, authenticated;
 grant insert, update, delete on public.entity_infos to authenticated;
