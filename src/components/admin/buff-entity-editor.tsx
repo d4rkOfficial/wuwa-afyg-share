@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation'
 import { Icon } from '@iconify/react'
 import { upsertBuffEntity, deleteBuffEntity } from '@/lib/actions/buff-sets'
 import { setBuffSetLock } from '@/lib/actions/edit-locks'
-import { WkDropdown, WkIconButton, wkToast } from '@/design'
+import { WkDialog, WkDropdown, WkIconButton, wkToast } from '@/design'
+import { useIsMobile } from '@/lib/use-mobile'
 import {
     BUFF_ENTITY_LABELS,
     BUFF_ZONE_MAP,
@@ -216,6 +217,9 @@ export default function BuffEntityEditor({
     const [activeBuffIdx, setActiveBuffIdx] = useState<number | null>(buffs.length > 0 ? 0 : null)
     /** @desc 展开行内「乘区条件」面板的乘区下标（同一乘区可有多条，故用下标定位） */
     const [expandedZoneIdx, setExpandedZoneIdx] = useState<number | null>(null)
+    /** @desc 「添加乘区」浮层开关：大屏右侧抽屉、小屏二级弹窗，避免常驻右列挤压编辑区 */
+    const [zoneAddOpen, setZoneAddOpen] = useState(false)
+    const isMobile = useIsMobile()
 
     const activeBuff = activeBuffIdx !== null ? buffs[activeBuffIdx] : null
     const activeZones = activeBuff?.zones ?? []
@@ -405,6 +409,44 @@ export default function BuffEntityEditor({
             prev.map((b, i) =>
                 i === activeBuffIdx ? { ...b, zones: [...b.zones, { zoneId, value: '', override: false, condition: null, ref: null }] } : b
             )
+        )
+        // 小屏弹窗里点一条就关掉，方便回到编辑区看刚加的乘区；大屏抽屉保持打开便于连续添加
+        if (isMobile) setZoneAddOpen(false)
+    }
+
+    /** @desc 「添加乘区」清单内容：大屏右侧抽屉与小屏二级弹窗共用，避免重复 */
+    function zoneAddContent() {
+        return (
+            <div className="space-y-1.5">
+                {BUFF_ZONE_SECTION_VIEWS.map((section) => (
+                    <div key={section.title} className="min-w-0">
+                        <div className="px-1 pb-0.5 text-[10px] font-black tracking-[0.1em] text-(--wk-fg-3)">
+                            {section.title}
+                        </div>
+                        <div className="space-y-0.5">
+                            {section.defs.map((def) => {
+                                const count = zoneCounts.get(def.id) ?? 0
+                                return (
+                                    <button
+                                        key={def.id}
+                                        onClick={() => addZone(def.id)}
+                                        title={`添加「${def.label}」${count > 0 ? `（已有 ${count} 条）` : ''}`}
+                                        className={`flex w-full items-center gap-1 rounded-sm px-1.5 py-1 text-left text-[11px] transition-colors ${
+                                            count > 0
+                                                ? 'text-(--wk-accent-text) hover:bg-(--wk-s1)'
+                                                : 'text-(--wk-fg-3) hover:bg-(--wk-s1) hover:text-(--wk-fg)'
+                                        }`}
+                                    >
+                                        <Icon icon="mdi:plus" className="size-3 shrink-0" />
+                                        <span className="min-w-0 flex-1 truncate">{def.label}</span>
+                                        {count > 0 && <span className="shrink-0 text-[10px]">{count}</span>}
+                                    </button>
+                                )
+                            })}
+                        </div>
+                    </div>
+                ))}
+            </div>
         )
     }
 
@@ -615,6 +657,16 @@ export default function BuffEntityEditor({
                     <span className="wk-numeral">{buffs.length}</span> 条 Buff
                 </span>
                 <span className="min-w-0 flex-1" />
+                <button
+                    type="button"
+                    onClick={() => setZoneAddOpen(true)}
+                    disabled={!activeBuff}
+                    className="wk-btn wk-btn--ghost px-2 py-1 disabled:opacity-40"
+                    title="打开添加乘区面板"
+                >
+                    <Icon icon="mdi:playlist-plus" className="size-3.5" />
+                    添加乘区
+                </button>
                 {isAdmin && (
                     <WkIconButton
                         size="sm"
@@ -1199,48 +1251,54 @@ export default function BuffEntityEditor({
                 </div>
                 </div>
 
-                {/* 添加乘区：独立一张卡片，与左侧 Buff 列表等高 */}
-                <aside className="wk-card wk-zone-add">
-                                <div className="flex items-center gap-1.5 pb-1.5">
-                                    <Icon icon="mdi:playlist-plus" className="size-3.5 shrink-0 text-(--wk-accent-text)" />
-                                    <span className="wk-title text-[11px]">添加乘区</span>
-                                </div>
-                                <div className="space-y-1.5">
-                                    {BUFF_ZONE_SECTION_VIEWS.map((section) => (
-                                        <div key={section.title} className="min-w-0">
-                                            <div className="px-1 pb-0.5 text-[10px] font-black tracking-[0.1em] text-(--wk-fg-3)">
-                                                {section.title}
-                                            </div>
-                                            <div className="space-y-0.5">
-                                                {section.defs.map((def) => {
-                                                    const count = zoneCounts.get(def.id) ?? 0
-                                                    return (
-                                                        <button
-                                                            key={def.id}
-                                                            onClick={() => addZone(def.id)}
-                                                            title={`添加「${def.label}」${
-                                                                count > 0 ? `（已有 ${count} 条）` : ''
-                                                            }`}
-                                                            className={`flex w-full items-center gap-1 rounded-sm px-1.5 py-1 text-left text-[11px] transition-colors ${
-                                                                count > 0
-                                                                    ? 'text-(--wk-accent-text) hover:bg-(--wk-s1)'
-                                                                    : 'text-(--wk-fg-3) hover:bg-(--wk-s1) hover:text-(--wk-fg)'
-                                                            }`}
-                                                        >
-                                                            <Icon icon="mdi:plus" className="size-3 shrink-0" />
-                                                            <span className="min-w-0 flex-1 truncate">{def.label}</span>
-                                                            {count > 0 && (
-                                                                <span className="shrink-0 text-[10px]">{count}</span>
-                                                            )}
-                                                        </button>
-                                                    )
-                                                })}
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                            </aside>
             </div>
+
+            {/* 添加乘区：不再常驻右列挤压编辑区。大屏=右侧抽屉，小屏=二级弹窗。 */}
+            {zoneAddOpen && !isMobile && (
+                <div
+                    className="wk-mask"
+                    onPointerDown={(e) => {
+                        if (e.target === e.currentTarget) setZoneAddOpen(false)
+                    }}
+                >
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label="添加乘区"
+                        className="wk-card"
+                        style={{
+                            position: 'fixed',
+                            top: 0,
+                            right: 0,
+                            bottom: 0,
+                            width: 'min(300px, 90vw)',
+                            zIndex: 90,
+                            margin: 0,
+                            borderRadius: 'var(--wk-r-2) 0 0 var(--wk-r-2)',
+                            overflowY: 'auto',
+                            padding: 12,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 6
+                        }}
+                    >
+                        <div className="flex items-center gap-1.5 pb-1.5">
+                            <Icon icon="mdi:playlist-plus" className="size-3.5 shrink-0 text-(--wk-accent-text)" />
+                            <span className="wk-title text-[11px]">添加乘区</span>
+                            <span className="min-w-0 flex-1" />
+                            <WkIconButton size="sm" variant="quiet" label="关闭" onClick={() => setZoneAddOpen(false)}>
+                                <Icon icon="mdi:close" className="size-4" />
+                            </WkIconButton>
+                        </div>
+                        {zoneAddContent()}
+                    </div>
+                </div>
+            )}
+            {isMobile && (
+                <WkDialog open={zoneAddOpen} onClose={() => setZoneAddOpen(false)} title="添加乘区" width={360}>
+                    <div className="max-h-[60dvh] overflow-y-auto">{zoneAddContent()}</div>
+                </WkDialog>
+            )}
 
             {refTargetIdx !== null && (
                 <BuffRefModal
