@@ -18,8 +18,22 @@ export const metadata: Metadata = {
 
 export const dynamic = 'force-dynamic'
 
+/** @desc query 里的初始选中实体（图鉴纠错深链带入）：entity=类型，name=实体名 */
+function parseInitial(query: Record<string, string | string[] | undefined>): {
+    entity?: string
+    name?: string
+} {
+    const entity = typeof query.entity === 'string' ? query.entity.trim() : ''
+    const name = typeof query.name === 'string' ? query.name.trim() : ''
+    return { ...(entity ? { entity } : {}), ...(name ? { name } : {}) }
+}
+
 /** @desc 四类实体 info 的可视化管理工作台：登录 + 编辑锁判定，非管理员只读 */
-export default async function EditEntityInfosPage() {
+export default async function EditEntityInfosPage({
+    searchParams
+}: {
+    searchParams: Promise<Record<string, string | string[] | undefined>>
+}) {
     if (!hasEnv()) {
         return (
             <WkRoot>
@@ -30,15 +44,25 @@ export default async function EditEntityInfosPage() {
         )
     }
 
+    const query = await searchParams
+    const initial = parseInitial(query)
     const supabase = await createClient()
     const {
         data: { user }
     } = await supabase.auth.getUser()
-    if (!user) redirect('/login?redirect=/edit/entity-infos')
+    // 未登录跳登录，并保留完整 query（纠错深链登录后要回到同一实体）
+    if (!user) {
+        const sp = new URLSearchParams()
+        if (initial.entity) sp.set('entity', initial.entity)
+        if (initial.name) sp.set('name', initial.name)
+        const suffix = sp.toString()
+        const target = `/edit/entity-infos${suffix ? `?${suffix}` : ''}`
+        redirect(`/login?redirect=${encodeURIComponent(target)}`)
+    }
 
     const { isAdmin, locks } = await getViewerLocks()
-    // 编辑锁：管理员始终可写；entity_infos 锁关闭时登录用户可写。
-    // 当前写入 action 仍只 requireAdmin，因此非管理员一律按只读界面呈现。
+    // 编辑锁：管理员始终可写；entity_infos 全局锁关闭且该实体未被单独锁定时登录用户可写。
+    // 条目级锁随实体在编辑器内逐条判定，这里只下发全局可写位与锁快照。
     const scopeUnlocked = isScopeUnlocked(locks, 'entity_infos')
     const canEdit = isAdmin || scopeUnlocked
 
@@ -96,9 +120,13 @@ export default async function EditEntityInfosPage() {
                         listErrors={listErrors}
                         overrideRows={overrideRows}
                         icons={icons}
+                        isAdmin={isAdmin}
                         canEdit={canEdit}
                         locked={!scopeUnlocked}
+                        entityInfoLocks={locks.entityInfoLocks}
                         title={isAdmin ? '实体数据管理' : '实体数据查看'}
+                        initialEntity={initial.entity}
+                        initialName={initial.name}
                     />
                 </div>
             </WkContainer>

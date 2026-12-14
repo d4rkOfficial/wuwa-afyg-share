@@ -206,6 +206,13 @@ html.light .agent-shell {
     border-bottom: 1px solid var(--agent-border);
 }
 
+/* 桌面端：控制台满宽，标题栏左右贴边 */
+@media (min-width: 768px) {
+    .agent-topbar {
+        padding-inline: 0.375rem;
+    }
+}
+
 .agent-thread {
     min-height: 0;
     flex: 1;
@@ -602,3 +609,74 @@ html.light .agent-shell {
     font-weight: 650;
 }
 
+
+/* ── ask_table 可编辑表格卡 ────────────────────────────────────────────── */
+/* 表头/单元格用等宽字 + tabular-nums，便于对照 before/after；窄屏整表横滑，
+   不裁断列（移动端功能优先，宁可横向滚动也不压成一团）。 */
+.agent-table-card {
+    border-color: color-mix(in srgb, var(--agent-accent) 40%, var(--agent-border));
+}
+
+.agent-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--agent-border);
+    border-radius: 8px;
+}
+
+.agent-table {
+    width: 100%;
+    min-width: 22rem;
+    border-collapse: collapse;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+.agent-table th,
+.agent-table td {
+    border: 1px solid var(--agent-border);
+    padding: 0.3rem 0.5rem;
+    text-align: left;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.agent-table th {
+    background: var(--agent-panel-2);
+    color: var(--agent-fg-2);
+    font-weight: 600;
+}
+
+.agent-table-idx {
+    width: 2rem;
+    color: var(--agent-fg-3);
+    text-align: center !important;
+}
+
+.agent-table-cell-text {
+    max-width: 16rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--agent-fg);
+}
+
+/* 单元格输入框归零（.agent-shell 已把按钮归零，input 在这里单独收口） */
+.agent-table-input {
+    width: 100%;
+    min-width: 6rem;
+    max-width: 16rem;
+    border: 1px solid var(--agent-border);
+    border-radius: 6px;
+    background: var(--agent-bg);
+    padding: 0.25rem 0.4rem;
+    color: var(--agent-fg);
+    outline: none;
+}
+
+.agent-table-input:focus {
+    border-color: var(--agent-accent);
+}
+
+.agent-table-input::placeholder {
+    color: var(--agent-fg-3);
+}

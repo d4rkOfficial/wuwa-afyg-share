@@ -1,4 +1,4 @@
-import { GAME_DATA_CACHE, gameError, gameJson, gameOptions, parseLang } from '@/lib/api/game'
+import { GAME_DATA_CACHE, gameError, gameJson, gameOptions } from '@/lib/api/game'
 import { readEntityInfoOverride } from '@/lib/entity-info/read'
 import { EntityNotFoundError, fetchEntityInfo, type EntityInfoResult } from '@/lib/upstream'
 import { cachedGame, GAME_CACHE_TTL } from '@/lib/api/game-cache'
@@ -9,19 +9,17 @@ export { gameOptions as OPTIONS }
 export const dynamic = 'force-dynamic'
 
 /**
- * @desc 详情：GET /api/game/info/{entity}/{name}?lang=zh
+ * @desc 详情：GET /api/game/info/{entity}/{name}（一律中文，实体数据只向上游请求 zh）
  * 数据库有覆盖行 → source = workshop，info 整份取行内对象；否则实时计算默认 info → source = upstream。
  * 图标 / 立绘 / 推荐武器始终来自上游。
  * 覆盖行存在但上游已无该实体（「仅覆盖」行）时仍返回 200，图标与版本留空。
  */
-export async function GET(req: Request, ctx: { params: Promise<{ entity: string; name: string }> }) {
+export async function GET(_req: Request, ctx: { params: Promise<{ entity: string; name: string }> }) {
     const { entity, name } = await ctx.params
     if (!isGameEntity(entity)) return gameError(404, `未知实体：${entity}`)
 
     const entityName = name.trim()
     if (!entityName) return gameError(400, '缺少实体名')
-
-    const lang = parseLang(new URL(req.url))
 
     // 覆盖读取自身吞掉异常：表未建 / 数据库不可用时返回 null，不影响上游默认路径
     const override = await readEntityInfoOverride(entity, entityName)
@@ -29,10 +27,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ entity: string;
     let upstream: EntityInfoResult | null = null
     let upstreamError: unknown = null
     try {
-        upstream = await cachedGame(
-            `info:${entity}:${entityName}:${lang}`,
-            GAME_CACHE_TTL.info,
-            () => fetchEntityInfo(entity, entityName, lang)
+        upstream = await cachedGame(`info:${entity}:${entityName}`, GAME_CACHE_TTL.info, () =>
+            fetchEntityInfo(entity, entityName)
         )
     } catch (error) {
         upstreamError = error
@@ -61,7 +57,6 @@ export async function GET(req: Request, ctx: { params: Promise<{ entity: string;
         {
             entity,
             name: entityName,
-            lang,
             version: upstream?.version ?? '',
             source: override ? 'workshop' : 'upstream',
             info,

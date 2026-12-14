@@ -2,7 +2,7 @@
 
 // ── 实体 info 覆盖写入 ──────────────────────────────────────────────────
 // 覆盖行是完整对象（不是补丁），写入前按 schema 校验。
-// 权限：管理员，或 entity_infos 全局锁关闭时的登录用户（与 RLS 同口径）。
+// 权限：管理员，或 entity_infos 全局锁关闭且该实体未被单独锁定时的登录用户（与 RLS 同口径）。
 
 import { revalidatePath } from 'next/cache'
 import { requireUser } from '@/lib/supabase/admin'
@@ -17,10 +17,10 @@ export interface ActionResult<T = undefined> {
 
 const MAX_ENTITY_NAME_LEN = 60
 
-async function withEditor() {
+async function withEditor(entityType?: string, entityName?: string) {
     const r = await requireUser()
     if (!r.ok || !r.supabase) return { supabase: null as never, user: null, error: r.error ?? '请先登录' }
-    const perm = await authorizeEntityInfoEdit(r.supabase, r.user?.id)
+    const perm = await authorizeEntityInfoEdit(r.supabase, r.user?.id, entityType, entityName)
     if (!perm.ok) return { supabase: null as never, user: null, error: perm.error }
     return { supabase: r.supabase, user: r.user, error: null as string | null }
 }
@@ -46,7 +46,7 @@ export async function upsertEntityInfo(input: UpsertEntityInfoInput): Promise<Ac
     const checked = validateEntityInfo(entityType, input?.info)
     if (!checked.ok) return { error: checked.error }
 
-    const auth = await withEditor()
+    const auth = await withEditor(entityType, entityName)
     if (auth.error || !auth.supabase) return { error: auth.error ?? '无权限' }
 
     const { error } = await auth.supabase.from('entity_infos').upsert(
@@ -70,7 +70,7 @@ export async function deleteEntityInfo(entityType: string, entityName: string): 
     const name = typeof entityName === 'string' ? entityName.trim() : ''
     if (!name) return { error: '实体名不能为空' }
 
-    const auth = await withEditor()
+    const auth = await withEditor(entityType, name)
     if (auth.error || !auth.supabase) return { error: auth.error ?? '无权限' }
 
     const { error } = await auth.supabase

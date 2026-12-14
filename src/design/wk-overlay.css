@@ -195,3 +195,78 @@
     flex-shrink: 0;
     color: var(--wk-accent-text);
 }
+
+/* ── 窄屏弹窗式下拉：移动端把浮层下拉改成底部弹窗，保证功能可点 ─────────── */
+/* 触发按钮不动，选项面板在窄屏用固定定位的整宽抽屉 + 遮罩；宽屏仍走原来的浮层定位。 */
+.wk-sheet-mask {
+    display: none;
+}
+
+@media (max-width: 767px) {
+    .wk-sheet-mask {
+        display: block;
+    }
+
+    .wk-dd-panel,
+    .wk-sheet-panel {
+        position: fixed !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        top: auto !important;
+        width: 100% !important;
+        max-width: none !important;
+        max-height: 70dvh !important;
+        border-radius: var(--wk-r-2) var(--wk-r-2) 0 0;
+        border-bottom: 0;
+        z-index: 81 !important;
+        background: var(--wk-s3) !important;
+        border-color: var(--wk-card-line) !important;
+        /* 弹窗自带安全区内边距，刘海屏不会被Home条挡住 */
+        padding-bottom: max(12px, env(safe-area-inset-bottom));
+    }
+
+    .wk-dd-option,
+    .wk-sheet-option {
+        min-height: 40px;
+    }
+}
+
+.wk-sheet-mask {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    background: var(--wk-scrim);
+}
+
+/* 窄屏弹窗式下拉的标题行：仅移动端渲染，显示当前字段名 + 关闭按钮 */
+.wk-sheet-head {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: -4px -4px 4px;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--wk-line);
+    color: var(--wk-fg-2);
+    font-size: var(--wk-t-meta);
+    font-weight: 600;
+}
+
+.wk-sheet-head button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border: 0;
+    background: transparent;
+    color: var(--wk-fg-3);
+    cursor: pointer;
+}
+
+@media (max-width: 767px) {
+    .wk-sheet-head {
+        display: flex;
+    }
+}

@@ -32,7 +32,9 @@ export default function BuffEditor({
     buffLocks,
     entityIcons,
     title,
-    action
+    action,
+    initialEntity,
+    initialName
 }: {
     rows: BuffSetRow[]
     folders: BuffFolderRow[]
@@ -44,13 +46,12 @@ export default function BuffEditor({
     title: string
     /** 标题栏右端的动作（快照面板）；没打开实体时它会被放进占位卡片里 */
     action?: ReactNode
+    /** 图鉴纠错深链带入的初始实体类型：具体 BuffEntityType 或 echo-set（展开该套装各件数） */
+    initialEntity?: string
+    /** 图鉴纠错深链带入的初始实体名 */
+    initialName?: string
 }) {
     const router = useRouter()
-    const [opened, setOpened] = useState<Entity[]>([])
-    const [activeKey, setActiveKey] = useState<string | null>(null)
-    const [dirtyMap, setDirtyMap] = useState<Record<string, boolean>>({})
-    const [pickerOpen, setPickerOpen] = useState(false)
-    const [closing, setClosing] = useState<Entity | null>(null)
 
     const entities = useMemo<Entity[]>(() => {
         const map = new Map<string, Entity>()
@@ -67,6 +68,23 @@ export default function BuffEditor({
             return a.entityName.localeCompare(b.entityName, 'zh-Hans-CN')
         })
     }, [rows, folders])
+
+    // 深链初始打开：echo-set 展开该名字下所有件数，具体类型只开匹配项；找不到则不预开。
+    // 首屏只取一次（useState 惰性初始化），不随后续 props 变化重置已打开的标签页。
+    const [opened, setOpened] = useState<Entity[]>(() => {
+        const name = (initialName ?? '').trim()
+        const wanted = (initialEntity ?? '').trim()
+        if (!name) return []
+        return entities.filter((item) => {
+            if (item.entityName !== name) return false
+            if (wanted === 'echo-set' || wanted === 'set') return /^\dset$/.test(item.entityType)
+            return !!wanted && item.entityType === wanted
+        })
+    })
+    const [activeKey, setActiveKey] = useState<string | null>(opened[0]?.key ?? null)
+    const [dirtyMap, setDirtyMap] = useState<Record<string, boolean>>({})
+    const [pickerOpen, setPickerOpen] = useState(false)
+    const [closing, setClosing] = useState<Entity | null>(null)
 
     const countMap = useMemo(() => {
         const map: Record<string, number> = {}

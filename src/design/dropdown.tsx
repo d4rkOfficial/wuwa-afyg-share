@@ -10,6 +10,7 @@ import { createPortal } from 'react-dom'
 import { Icon } from '@iconify/react'
 import type { CSSProperties, ReactNode } from 'react'
 import { isImeComposing } from '@/lib/keyboard'
+import { useIsMobile } from '@/lib/use-mobile'
 
 export interface WkDropdownOption {
     value: string
@@ -51,6 +52,7 @@ export function WkDropdown({
 }) {
     const [open, setOpen] = useState(false)
     const [active, setActive] = useState(0)
+    const isMobile = useIsMobile()
     const [pos, setPos] = useState<{ left: number; top: number; width: number; up: boolean } | null>(null)
     const triggerRef = useRef<HTMLButtonElement>(null)
     const panelRef = useRef<HTMLDivElement>(null)
@@ -146,15 +148,26 @@ export function WkDropdown({
     const panel =
         open && pos && typeof document !== 'undefined'
             ? createPortal(
-                  <div
-                      ref={panelRef}
-                      className="wk-dd-panel"
-                      role="listbox"
-                      id={listId}
-                      aria-label={ariaLabel}
-                      style={{ left: pos.left, top: pos.top, width: pos.width } as CSSProperties}
-                  >
-                      {groups
+                  <>
+                      {/* 窄屏：底部弹窗 + 遮罩，点遮罩关闭；宽屏这张遮罩由 CSS 隐藏 */}
+                      <div className="wk-sheet-mask" onClick={() => setOpen(false)} />
+                      <div
+                          ref={panelRef}
+                          className="wk-dd-panel wk-sheet-panel"
+                          role="listbox"
+                          id={listId}
+                          aria-label={ariaLabel}
+                          style={{ left: pos.left, top: pos.top, width: pos.width } as CSSProperties}
+                      >
+                          {isMobile && (
+                              <div className="wk-sheet-head">
+                                  <span>{ariaLabel ?? placeholder}</span>
+                                  <button type="button" onClick={() => setOpen(false)} aria-label="关闭">
+                                      <Icon icon="mdi:close" className="size-4" aria-hidden="true" />
+                                  </button>
+                              </div>
+                          )}
+                          {groups
                           ? groups.map((group, groupIndex) =>
                                 group.options.length === 0 ? null : (
                                     <div key={group.label ?? groupIndex}>
@@ -213,7 +226,8 @@ export function WkDropdown({
                                     )}
                                 </button>
                             ))}
-                  </div>,
+                      </div>
+                  </>,
                   document.body
               )
             : null

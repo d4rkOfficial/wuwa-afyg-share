@@ -15,13 +15,8 @@ export const GAME_CORS_HEADERS: Record<string, string> = {
 export const GAME_DATA_CACHE = 'public, s-maxage=600, stale-while-revalidate=86400'
 export const GAME_IMAGE_CACHE = 'public, s-maxage=86400'
 
-/**
- * @desc 解析 ?lang=：缺省或空白为 zh；其余值原样交给上游，
- * 上游没有该语言目录时由适配器回退中文（zh / en / ja / ko 是上游现有的四种）。
- */
-export function parseLang(url: URL): string {
-    return (url.searchParams.get('lang') ?? '').trim().toLowerCase() || 'zh'
-}
+// 工坊游戏数据一律中文：不再支持 ?lang=，实体数据统一向上游请求 zh。
+// （早期版本支持过多语言，现已收敛；保留此说明避免有人误以为还有语言开关。）
 
 export function gameJson(body: unknown, cache: string): Response {
     return Response.json(body, { headers: { ...GAME_CORS_HEADERS, 'Cache-Control': cache } })

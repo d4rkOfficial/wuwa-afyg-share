@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Icon } from '@iconify/react'
 import { isImeComposing } from '@/lib/keyboard'
+import { useIsMobile } from '@/lib/use-mobile'
 
 export interface SelectOption {
     value: string
@@ -45,6 +46,7 @@ export default function SelectMenu({
     allOption
 }: Props) {
     const [open, setOpen] = useState(false)
+    const isMobile = useIsMobile()
     const [pos, setPos] = useState<{ left: number; top: number; width: number; up: boolean } | null>(null)
     const triggerRef = useRef<HTMLButtonElement>(null)
     const panelRef = useRef<HTMLDivElement>(null)
@@ -106,7 +108,7 @@ export default function SelectMenu({
         <div
             ref={panelRef}
             role="listbox"
-            className="wk overflow-y-auto rounded-sm border p-1"
+            className="wk wk-sheet-panel overflow-y-auto rounded-sm border p-1"
             style={{
                 position: 'fixed',
                 left: pos?.left ?? 0,
@@ -163,7 +165,18 @@ export default function SelectMenu({
                 />
             </button>
 
-            {open && pos && typeof document !== 'undefined' ? createPortal(panel, document.body) : null}
+            {open && pos && typeof document !== 'undefined'
+                ? createPortal(
+                      <>
+                          {/* 窄屏：底部弹窗 + 遮罩，宽屏遮罩由 CSS 隐藏 */}
+                          {isMobile && (
+                              <div className="wk-sheet-mask" onClick={() => setOpen(false)} />
+                          )}
+                          {panel}
+                      </>,
+                      document.body
+                  )
+                : null}
         </>
     )
 }

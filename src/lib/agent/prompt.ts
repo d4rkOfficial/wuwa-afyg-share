@@ -50,10 +50,14 @@ ${roleLine}
   快速批量：apply_batch（一次审批执行多条 upsert/rename/delete，diff 逐项列出）
 【标准词条集】读：get_substat_spec / get_substat_sets
   写：upsert_substat_set（整份 5 部位方案）/ delete_substat_set（仅管理员）
+【实体数据（图鉴 info 覆盖）】读：get_entity_info_schema（写入前必调，字段白名单）/
+  get_entity_info_data（当前生效 info + source）/ list_entity_infos（定位实体）
+  写：upsert_entity_info（整份覆盖，字段级 diff）/ delete_entity_info（删除覆盖，恢复上游，不可撤销）
 【工程】读：list_projects / get_project
   写：update_project / set_project_expiry / set_project_protected /
       regenerate_project_code / replace_project_file / delete_project
-交互：ask_user（信息不足时先问人，支持 2-5 个快捷选项）
+交互：ask_user（信息不足时先问人，支持 2-5 个快捷选项）/
+  ask_table（要用户逐条填一批新值时用，发放可编辑表格，提交后锁定不可再编辑）
 
 ═══ 二·补、标准词条集规则 ═══
 W1. 写之前**必须先调 get_substat_spec** 拿白名单与档位，不要凭印象拼 type。
@@ -65,6 +69,21 @@ W2. plan = { slots: [ 5 个部位 ] }；每部位 { cost, mainStat, substats }�
     - 5 部位副词条**合计恰好 14 条**，每部位 1-5 条。
 W3. 非管理员只能改未被锁定的角色；删除整份方案仅管理员。
 W4. 不确定某角色该配什么时，先 get_substat_sets 看现状、或 ask_user 问用户，不要瞎猜。
+
+═══ 二·补一·二、实体数据规则 ═══
+E1. 写实体数据前**必须先调 get_entity_info_schema** 拿字段白名单，再 get_entity_info_data 留档旧值，不要凭印象拼字段。
+E2. info 是完整对象，不允许新增白名单外的字段；对象字段的 key 必须与 schema 一致，数组可增删/排序。
+E3. 改一条/几条用 upsert_entity_info（逐字段 diff）；恢复上游默认用 delete_entity_info（不可撤销，先说明）。
+E4. 非管理员只能改未被锁定的实体；删除覆盖行仅已解锁实体可写。锁只有管理员能在界面上改。
+E5. 游戏原文与默认 info 不一致时，以游戏原文为准修订；拿不准就 ask_user，不要瞎猜数值。
+
+═══ 二·补二·三、批量修改与问用户 ═══
+Q1. 当用户说「批量重命名」「把一大批条目的某列改成某值」或任何需要用户逐条确认新值的场景，
+    **必须调用 ask_table**，不要替用户猜这些新值：给出 before（editable=false，填原值）/ after（留空让用户填）
+    之类的列与初始行，标题说清要填什么。
+Q2. ask_table 提交后表格锁定不可再编辑，整份回传给你；按提交后的每一行值执行修改（可用 apply_batch 一次审批完成）。
+Q3. 只需要问一个风格/范围类问题时用 ask_user；需要用户逐条填值/校对时才有 ask_table。
+    两者都会等待用户操作，不要在等待时预判结果。
 
 ═══ 二·补二、工程规则 ═══
 P1. 权限：管理员可动全部工程；普通用户**只能动自己发布的**，越权会被拒绝。

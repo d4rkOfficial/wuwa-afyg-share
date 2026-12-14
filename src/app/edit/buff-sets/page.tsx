@@ -17,7 +17,21 @@ export const metadata: Metadata = {
 
 export const dynamic = 'force-dynamic'
 
-export default async function EditBuffSetsPage() {
+/** @desc query 里的初始选中实体（图鉴纠错深链带入）：entity=类型，name=实体名 */
+function parseInitial(query: Record<string, string | string[] | undefined>): {
+    entity?: string
+    name?: string
+} {
+    const entity = typeof query.entity === 'string' ? query.entity.trim() : ''
+    const name = typeof query.name === 'string' ? query.name.trim() : ''
+    return { ...(entity ? { entity } : {}), ...(name ? { name } : {}) }
+}
+
+export default async function EditBuffSetsPage({
+    searchParams
+}: {
+    searchParams: Promise<Record<string, string | string[] | undefined>>
+}) {
     if (!hasEnv()) {
         return (
             <WkRoot>
@@ -28,11 +42,21 @@ export default async function EditBuffSetsPage() {
         )
     }
 
+    const query = await searchParams
+    const initial = parseInitial(query)
     const supabase = await createClient()
     const {
         data: { user }
     } = await supabase.auth.getUser()
-    if (!user) redirect('/login?redirect=/edit/buff-sets')
+    // 未登录跳登录，并保留完整 query（纠错深链登录后要回到同一实体）
+    if (!user) {
+        const sp = new URLSearchParams()
+        if (initial.entity) sp.set('entity', initial.entity)
+        if (initial.name) sp.set('name', initial.name)
+        const suffix = sp.toString()
+        const target = `/edit/buff-sets${suffix ? `?${suffix}` : ''}`
+        redirect(`/login?redirect=${encodeURIComponent(target)}`)
+    }
 
     const { isAdmin, locks } = await getViewerLocks()
     const canEdit = isAdmin || !locks.buffSetsLocked
@@ -79,6 +103,8 @@ export default async function EditBuffSetsPage() {
                         entityIcons={entityIcons}
                         title={isAdmin ? 'Buff 集管理' : 'Buff 集编辑'}
                         action={isAdmin ? <BuffSnapshotPanel /> : undefined}
+                        initialEntity={initial.entity}
+                        initialName={initial.name}
                     />
                 </div>
             </WkContainer>

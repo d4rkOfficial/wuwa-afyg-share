@@ -9,16 +9,30 @@
 --   * 删改「整实体」与快照仍由站点侧限制为管理员；本脚本只放开单条编辑的库级权限
 -- ─────────────────────────────────────────────────────────────
 
--- 1. 全局开关（两个域各一行）
+-- 1. 全局开关（三个域各一行）
 create table if not exists public.edit_locks (
     scope      text primary key,
     locked     boolean not null default true,
     updated_at timestamptz not null default now(),
-    check (scope in ('buff_sets', 'substat_sets'))
+    constraint edit_locks_scope_check check (scope in ('buff_sets', 'substat_sets', 'entity_infos'))
 );
 
+-- 已有库里的 check 只含两个域：换成命名约束并补齐 entity_infos，保证幂等
+do $$
+begin
+    if exists (select 1 from pg_constraint where conname = 'edit_locks_scope_check') then
+        alter table public.edit_locks drop constraint edit_locks_scope_check;
+    else
+        alter table public.edit_locks drop constraint if exists edit_locks_scope_check;
+    end if;
+end $$;
+
+alter table public.edit_locks
+    add constraint edit_locks_scope_check
+    check (scope in ('buff_sets', 'substat_sets', 'entity_infos'));
+
 insert into public.edit_locks (scope, locked)
-values ('buff_sets', true), ('substat_sets', true)
+values ('buff_sets', true), ('substat_sets', true), ('entity_infos', true)
 on conflict (scope) do nothing;
 
 drop trigger if exists edit_locks_set_updated_at on public.edit_locks;
@@ -58,8 +72,17 @@ create table if not exists public.substat_set_locks (
     locked         boolean not null default true
 );
 
+-- 实体 info 条目级锁：按「实体类型 + 实体名」
+create table if not exists public.entity_info_locks (
+    entity_type text not null check (entity_type in ('character', 'weapon', 'echo', 'echo-set')),
+    entity_name text not null,
+    locked      boolean not null default true,
+    primary key (entity_type, entity_name)
+);
+
 alter table public.buff_set_locks enable row level security;
 alter table public.substat_set_locks enable row level security;
+alter table public.entity_info_locks enable row level security;
 
 -- 公开只读：站点要渲染「哪些条目被锁」，RLS 策略里也要读它
 drop policy if exists buff_set_locks_public_read on public.buff_set_locks;
@@ -69,6 +92,11 @@ create policy buff_set_locks_public_read on public.buff_set_locks
 
 drop policy if exists substat_set_locks_public_read on public.substat_set_locks;
 create policy substat_set_locks_public_read on public.substat_set_locks
+    for select
+    using (true);
+
+drop policy if exists entity_info_locks_public_read on public.entity_info_locks;
+create policy entity_info_locks_public_read on public.entity_info_locks
     for select
     using (true);
 
@@ -84,9 +112,15 @@ create policy substat_set_locks_admin_write on public.substat_set_locks
     using (public.is_admin ())
     with check (public.is_admin ());
 
-grant select on public.buff_set_locks, public.substat_set_locks to anon, authenticated;
-grant insert, update, delete on public.buff_set_locks, public.substat_set_locks to authenticated;
-grant all on public.buff_set_locks, public.substat_set_locks to service_role;
+drop policy if exists entity_info_locks_admin_write on public.entity_info_locks;
+create policy entity_info_locks_admin_write on public.entity_info_locks
+    for all to authenticated
+    using (public.is_admin ())
+    with check (public.is_admin ());
+
+grant select on public.buff_set_locks, public.substat_set_locks, public.entity_info_locks to anon, authenticated;
+grant insert, update, delete on public.buff_set_locks, public.substat_set_locks, public.entity_info_locks to authenticated;
+grant all on public.buff_set_locks, public.substat_set_locks, public.entity_info_locks to service_role;
 
 -- 3. 判定函数：全局锁是否开启（security definer：策略里调用不触发 RLS 递归）
 create or replace function public.domain_edit_locked (p_scope text)
@@ -154,6 +188,36 @@ create policy standard_substat_sets_edit on public.standard_substat_sets
                 select l.locked
                 from public.substat_set_locks l
                 where l.character_name = standard_substat_sets.character_name
+            ), false)
+        )
+    );
+
+-- 实体 info：管理员随时可写；全局锁关闭 + 该实体未被单独锁定时，登录用户也可写
+drop policy if exists entity_infos_admin_all on public.entity_infos;
+drop policy if exists entity_infos_edit on public.entity_infos;
+create policy entity_infos_edit on public.entity_infos
+    for all to authenticated
+    using (
+        public.is_admin ()
+        or (
+            not public.domain_edit_locked ('entity_infos')
+            and not coalesce ((
+                select l.locked
+                from public.entity_info_locks l
+                where l.entity_type = entity_infos.entity_type
+                  and l.entity_name = entity_infos.entity_name
+            ), false)
+        )
+    )
+    with check (
+        public.is_admin ()
+        or (
+            not public.domain_edit_locked ('entity_infos')
+            and not coalesce ((
+                select l.locked
+                from public.entity_info_locks l
+                where l.entity_type = entity_infos.entity_type
+                  and l.entity_name = entity_infos.entity_name
             ), false)
         )
     );

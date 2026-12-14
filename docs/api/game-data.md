@@ -7,7 +7,7 @@
 | 项   | 规则                                                                                        |
 | ---- | ------------------------------------------------------------------------------------------- |
 | 实体 | `character` / `weapon` / `echo` / `echo-set`；未知实体返回 `404`                             |
-| 语言 | `?lang=zh` / `en` / `ja` / `ko`，缺省 `zh`；上游无该语言目录时回退中文                        |
+| 语言 | 一律中文：不支持 `?lang=`，实体数据固定向上游请求 `zh`（传了也会被忽略）                     |
 | CORS | `Access-Control-Allow-Origin: *`，允许 `GET, OPTIONS`                                        |
 | 版本 | 响应里的 `version` 取上游 manifest 的 `ww.latest`                                            |
 | 缓存 | 列表 / 详情 / 版本 `public, s-maxage=600, stale-while-revalidate=86400`；图片映射 `s-maxage=86400` |
@@ -16,13 +16,12 @@
 ## 列表
 
 ```
-GET /api/game/list/character?lang=zh
+GET /api/game/list/character
 ```
 
 ```json
 {
   "entity": "character",
-  "lang": "zh",
   "version": "4.0.0+2",
   "items": [{ "name": "散华", "star": 4, "element": "冷凝", "weaponType": "迅刀" }]
 }
@@ -38,14 +37,14 @@ GET /api/game/list/character?lang=zh
 ## 详情
 
 ```
-GET /api/game/info/character/%E6%95%A3%E5%8D%8E?lang=zh
+GET /api/game/info/character/%E6%95%A3%E5%8D%8E
 ```
 
 `name` 用 `encodeURIComponent`。
 
 | 字段                 | 说明                                                                       |
 | -------------------- | -------------------------------------------------------------------------- |
-| `entity` / `name` / `lang` | 请求回显                                                             |
+| `entity` / `name`    | 请求回显                                                             |
 | `version`            | 数据版本                                                                   |
 | `source`             | `upstream` 上游实时计算；`workshop` 数据库覆盖行                             |
 | `info`               | 完整实体对象（角色 / 武器 / 声骸 / 套装），类型见 `src/lib/upstream/types.ts` |

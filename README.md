@@ -104,7 +104,7 @@
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
 | **工程**     | `GET /api/public/projects`<br>`GET /share/{code}/download`<br>`POST /api/public/projects`                                                   | 前两个是最小集，自建工坊实现即可接入工具箱；上传为匿名，有效期 10 分钟 |
 | **共享数据** | `GET /api/buff-sets`<br>`GET /api/substat-sets`<br>`GET /api/buff-sets/export`                                                             | 前两个是扩展集，工具箱启动时同步；SQL 导出为全量快照      |
-| **游戏数据** | `GET /api/game/list/{entity}`<br>`GET /api/game/info/{entity}/{name}`<br>`GET /api/game/batch-images`<br>`GET /api/game/version/available` | 工具箱的图鉴数据源，列表与详情支持 `?lang=`              |
+| **游戏数据** | `GET /api/game/list/{entity}`<br>`GET /api/game/info/{entity}/{name}`<br>`GET /api/game/batch-images`<br>`GET /api/game/version/available` | 工具箱的图鉴数据源，实体数据一律中文（不支持 `?lang=`）   |
 | **站点服务** | `GET /api/char-elements`<br>`POST /api/ai/stream`                                                                                         | 角色属性速查、AI 流式代理                                |
 | **桥接**     | `coconut:*`（`postMessage`）                                                                                                              | 工坊 iframe 内从工具箱直接取工程                         |
 

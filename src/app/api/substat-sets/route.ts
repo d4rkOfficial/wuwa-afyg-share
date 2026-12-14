@@ -34,7 +34,7 @@ export async function GET(req: Request) {
     // 数据库没有该角色时，按上游角色 info 即时生成（工坊是唯一生成入口）
     if (characterName && rows.length === 0) {
         try {
-            const result = await fetchEntityInfo('character', characterName, 'zh')
+            const result = await fetchEntityInfo('character', characterName)
             const plan = buildStandardPlan(result.info as CharacterInfo)
             return Response.json(
                 {

@@ -68,6 +68,13 @@
     /* 反方向（向上的）硬阴影：粘底的操作条用，把它从内容里掀起来 */
     --wk-elev-up: 0 -1px 0 var(--wk-line), 0 -3px 0 rgba(0, 0, 0, 0.4);
 
+    /* 水彩配色：低彩度三色晕染（玫 / 青 / 黄），只铺在卡片表面，页面底图不水彩化。
+       轮廓线比装饰线 --wk-line 亮一档，让卡片分界清晰。 */
+    --wk-wash-a: oklch(66% 0.05 350 / 0.16);
+    --wk-wash-b: oklch(68% 0.05 200 / 0.14);
+    --wk-wash-c: oklch(70% 0.05 85 / 0.13);
+    --wk-card-line: #4a4339;
+
     /* 尺度（两主题共用） */
     --wk-t-meta: 12px;
     --wk-t-body: 14px;
@@ -148,6 +155,12 @@ html.light {
     --wk-inset-1: inset 0 1px 0 rgba(35, 33, 30, 0.07), inset 0 -1px 0 rgba(255, 255, 255, 0.7);
     --wk-inset-2: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(35, 33, 30, 0.06);
     --wk-elev-up: 0 -1px 0 var(--wk-line), 0 -3px 0 rgba(35, 33, 30, 0.1);
+
+    /* 纸上水彩：低彩度、比墨夜略实一点，仍是淡淡一层 */
+    --wk-wash-a: oklch(88% 0.055 350 / 0.5);
+    --wk-wash-b: oklch(88% 0.05 200 / 0.45);
+    --wk-wash-c: oklch(89% 0.05 85 / 0.42);
+    --wk-card-line: #c9bfae;
 }
 
 /* ── 作用域：字体与底色（令牌已在 :root / html.light 上）────────────────── */
@@ -183,6 +196,15 @@ html.light {
     .wk-container {
         padding: 32px 24px 48px;
     }
+}
+
+/* 移动端：页面不产生横向滚动，长文本/表格在自身内换行或横滑，禁止裁断 */
+@media (max-width: 767px) {
+    html,
+    body { max-width: 100%; overflow-x: hidden; }
+    .wk { overflow-wrap: anywhere; }
+    .wk-container { max-width: 100%; }
+    .wk table { display: block; max-width: 100%; overflow-x: auto; }
 }
 
 /* ── 排版 ───────────────────────────────────────────────────────────────── */
@@ -657,9 +679,14 @@ html.light {
 .wk-card {
     position: relative;
     overflow: hidden;
-    border: 1px solid var(--wk-line);
+    border: 1px solid var(--wk-card-line);
     border-radius: var(--wk-r-2);
-    background: var(--wk-s1);
+    /* 水彩晕染：三层极淡色斑叠在卡面上，轮廓仍由实边 + 硬阴影界定。
+       背景底图保持纯色（不水彩化），只有卡片表面带水彩感。 */
+    background:
+        radial-gradient(120% 90% at 8% 0%, var(--wk-wash-a), transparent 60%),
+        radial-gradient(110% 90% at 100% 100%, var(--wk-wash-b), transparent 62%),
+        var(--wk-s1);
     box-shadow: var(--wk-elev-1), var(--wk-inset-2);
 }
 
@@ -930,6 +957,16 @@ html.light {
     max-width: var(--wk-max);
     margin: 0 auto;
     padding: 0 16px;
+}
+
+/* 编辑态（实体编辑 / Buff 集编辑 / AI 控制台）：工作区是满宽的，顶栏不再居中收窄，
+   左右部件贴着窗口两侧，与下方编辑区对齐。仅桌面端生效，窄屏仍沿用上面的居中留白。 */
+@media (min-width: 768px) {
+    body:has(.wk-workbench) .wk-topbar-in,
+    body:has(.agent-shell) .wk-topbar-in {
+        max-width: none;
+        padding-inline: 8px;
+    }
 }
 
 .wk-brand {

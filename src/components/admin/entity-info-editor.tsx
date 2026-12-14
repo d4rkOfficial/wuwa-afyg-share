@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { Icon } from '@iconify/react'
 import { deleteEntityInfo, upsertEntityInfo } from '@/lib/actions/entity-infos'
+import { setEntityInfoLock } from '@/lib/actions/edit-locks'
 import {
     WkBadge,
     WkButton,
@@ -54,11 +55,19 @@ export interface EntityInfoEditorProps {
     listErrors: Partial<Record<GameEntity, string>>
     overrideRows: EntityInfoOverrideRow[]
     icons: Record<GameEntity, Record<string, string>>
-    /** @desc 当前账号是否可保存（管理员；编辑锁接入前非管理员只读） */
+    /** @desc 当前账号是否为管理员（管理员可切换条目级锁） */
+    isAdmin: boolean
+    /** @desc 当前账号是否可保存（全局锁是否放开；条目级锁再单独判定） */
     canEdit: boolean
     /** @desc 实体 info 编辑域是否处于锁定状态（仅用于文案） */
     locked: boolean
+    /** @desc 被单独锁定的实体 info（key = `类型/名称`） */
+    entityInfoLocks: Record<string, boolean>
     title: string
+    /** @desc 图鉴纠错深链带入的初始实体类型（须是合法 GameEntity，否则忽略） */
+    initialEntity?: string
+    /** @desc 图鉴纠错深链带入的初始实体名 */
+    initialName?: string
 }
 
 type SourceFilter = 'all' | 'covered' | 'default'
@@ -71,7 +80,6 @@ interface MergedItem extends ToolListEntry {
 interface GameInfoResponse {
     entity: GameEntity
     name: string
-    lang: string
     version: string
     source: 'upstream' | 'workshop'
     info: EntityInfo
@@ -160,18 +168,28 @@ export default function EntityInfoEditor({
     listErrors,
     overrideRows,
     icons,
+    isAdmin,
     canEdit,
     locked,
-    title
+    entityInfoLocks,
+    title,
+    initialEntity,
+    initialName
 }: EntityInfoEditorProps) {
     const [pending, startTransition] = useTransition()
 
-    const initialSelected =
-        lists.character?.[0]?.name ??
-        overrideRows.find((row) => row.entity_type === 'character')?.entity_name ??
+    // 图鉴纠错深链：类型合法则用深链的实体类型与名字，否则回退到默认的第一项
+    const linkedType: GameEntity =
+        initialEntity && GAME_ENTITIES.includes(initialEntity as GameEntity)
+            ? (initialEntity as GameEntity)
+            : 'character'
+    const fallbackSelected =
+        lists[linkedType]?.[0]?.name ??
+        overrideRows.find((row) => row.entity_type === linkedType)?.entity_name ??
         null
+    const initialSelected = initialName || fallbackSelected
 
-    const [entityType, setEntityType] = useState<GameEntity>('character')
+    const [entityType, setEntityType] = useState<GameEntity>(linkedType)
     const [search, setSearch] = useState('')
     const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all')
     const [selected, setSelected] = useState<string | null>(initialSelected)
@@ -246,6 +264,24 @@ export default function EntityInfoEditor({
     )
     const covered = selected ? Boolean(overrides[entityType][selected]) : false
     const lastUpdated = selected ? overrides[entityType][selected] : undefined
+    /** @desc 当前实体是否被条目级锁单独锁定 */
+    const currentLocked = Boolean(selected && entityInfoLocks[`${entityType}/${selected}`])
+    /** @desc 当前实体是否真正可写：全局放开 + 该实体未被单独锁定（管理员恒可写） */
+    const canEditCurrent = canEdit && !currentLocked
+    /** @desc 条目级锁开关：仅管理员可切换，切换后路由刷新让服务端重新下发锁状态 */
+    function onToggleLock() {
+        if (!selected || !isAdmin) return
+        const next = !currentLocked
+        startTransition(async () => {
+            const result = await setEntityInfoLock(entityType, selected, next)
+            if (result.error) {
+                wkToast(result.error, 'error')
+                return
+            }
+            wkToast(next ? '已锁定：该实体仅管理员可编辑' : '已解锁：登录用户可编辑', 'ok')
+            window.location.reload()
+        })
+    }
 
     const loadSeq = useRef(0)
 
@@ -317,19 +353,21 @@ export default function EntityInfoEditor({
         [draft, entityType]
     )
 
-    const readOnlyReason = locked
-        ? '实体数据编辑当前处于锁定状态，仅管理员可修改。'
-        : '当前账号不是管理员，只能查看；保存与恢复默认需要管理员权限。'
+    const readOnlyReason = currentLocked
+        ? `「${selected ?? ''}」的实体资料已被管理员锁定，仅管理员可修改。`
+        : locked
+          ? '实体数据编辑当前处于锁定状态，仅管理员可修改。'
+          : '当前账号不是管理员，只能查看；保存与恢复默认需要管理员权限。'
 
     const status = loading
         ? { text: '加载中…', tone: 'default' as WkBadgeTone }
         : loadError
           ? { text: '加载失败', tone: 'danger' as WkBadgeTone }
-          : !selected
-            ? { text: '未选择实体', tone: 'default' as WkBadgeTone }
-            : !canEdit
-              ? { text: '只读', tone: 'warn' as WkBadgeTone }
-              : dirty
+            : !selected
+              ? { text: '未选择实体', tone: 'default' as WkBadgeTone }
+              : !canEditCurrent
+                ? { text: currentLocked ? '该实体已锁定' : '只读', tone: 'warn' as WkBadgeTone }
+                : dirty
                 ? { text: '有未保存改动', tone: 'warn' as WkBadgeTone }
                 : detail?.source === 'workshop'
                   ? { text: '已覆盖（已保存）', tone: 'ok' as WkBadgeTone }
@@ -379,7 +417,7 @@ export default function EntityInfoEditor({
     }
 
     function onSave() {
-        if (!canEdit) {
+        if (!canEditCurrent) {
             wkToast(readOnlyReason, 'error')
             return
         }
@@ -414,7 +452,7 @@ export default function EntityInfoEditor({
     }
 
     function onRestore() {
-        if (!canEdit) {
+        if (!canEditCurrent) {
             wkToast(readOnlyReason, 'error')
             return
         }
@@ -478,7 +516,7 @@ export default function EntityInfoEditor({
                     <EntityInfoCharacterEditor
                         name={selected}
                         icon={icon}
-                        disabled={!canEdit}
+                        disabled={!canEditCurrent}
                         info={draft as CharacterInfo}
                         onChange={(next) => setDraft(next)}
                     />
@@ -488,7 +526,7 @@ export default function EntityInfoEditor({
                     <EntityInfoWeaponEditor
                         name={selected}
                         icon={icon}
-                        disabled={!canEdit}
+                        disabled={!canEditCurrent}
                         info={draft as WeaponInfo}
                         onChange={(next) => setDraft(next)}
                     />
@@ -498,7 +536,7 @@ export default function EntityInfoEditor({
                     <EntityInfoEchoEditor
                         name={selected}
                         icon={icon}
-                        disabled={!canEdit}
+                        disabled={!canEditCurrent}
                         info={draft as EchoInfo}
                         onChange={(next) => setDraft(next)}
                     />
@@ -508,7 +546,7 @@ export default function EntityInfoEditor({
                     <EntityInfoEchoSetEditor
                         name={selected}
                         icon={icon}
-                        disabled={!canEdit}
+                        disabled={!canEditCurrent}
                         info={draft as EchoSetInfo}
                         onChange={(next) => setDraft(next)}
                     />
@@ -520,12 +558,14 @@ export default function EntityInfoEditor({
         <div className="wk-ei-shell">
             <div className="wk-ei-top">
                 <span className="wk-ei-top-title">{title}</span>
-                <WkSegmented
-                    options={TAB_OPTIONS}
-                    value={entityType}
-                    onChange={changeEntity}
-                    ariaLabel="实体类型"
-                />
+                <span className="wk-ei-seg-wrap">
+                    <WkSegmented
+                        options={TAB_OPTIONS}
+                        value={entityType}
+                        onChange={changeEntity}
+                        ariaLabel="实体类型"
+                    />
+                </span>
                 <span className="wk-ei-search">
                     <Icon icon="mdi:magnify" width={15} height={15} className="wk-ei-search-icon" aria-hidden="true" />
                     <WkInput
@@ -536,12 +576,14 @@ export default function EntityInfoEditor({
                         onChange={(event) => setSearch(event.target.value)}
                     />
                 </span>
-                <WkSegmented
-                    options={SOURCE_OPTIONS}
-                    value={sourceFilter}
-                    onChange={setSourceFilter}
-                    ariaLabel="来源筛选"
-                />
+                <span className="wk-ei-seg-wrap">
+                    <WkSegmented
+                        options={SOURCE_OPTIONS}
+                        value={sourceFilter}
+                        onChange={setSourceFilter}
+                        ariaLabel="来源筛选"
+                    />
+                </span>
                 <WkSpacer />
                 <WkBadge tone={status.tone}>{status.text}</WkBadge>
                 {versions[entityType] ? (
@@ -614,7 +656,7 @@ export default function EntityInfoEditor({
 
                 <section className="wk-ei-main" aria-label="实体编辑器">
                     <div className="wk-ei-main-scroll">
-                        {!canEdit ? (
+                        {!canEditCurrent ? (
                             <div className="wk-ei-readonly-banner">
                                 <Icon icon="mdi:lock-outline" width={15} height={15} aria-hidden="true" />
                                 {readOnlyReason}
@@ -625,6 +667,28 @@ export default function EntityInfoEditor({
 
                     <div className="wk-ei-savebar">
                         <WkBadge tone={status.tone}>{status.text}</WkBadge>
+                        {isAdmin && selected ? (
+                            <button
+                                type="button"
+                                className="wk-ei-lock-toggle"
+                                aria-pressed={currentLocked}
+                                title={
+                                    currentLocked
+                                        ? '解锁该实体（当前仅管理员可编辑）'
+                                        : '锁定该实体（仅管理员可编辑）'
+                                }
+                                disabled={pending}
+                                onClick={onToggleLock}
+                            >
+                                <Icon
+                                    icon={currentLocked ? 'mdi:lock-outline' : 'mdi:lock-open-variant-outline'}
+                                    width={15}
+                                    height={15}
+                                    aria-hidden="true"
+                                />
+                                <span>{currentLocked ? '已锁定' : '锁定'}</span>
+                            </button>
+                        ) : null}
                         {draft && validation && !validation.ok ? (
                             <span className="wk-ei-error-text">{validation.error}</span>
                         ) : null}
@@ -639,7 +703,7 @@ export default function EntityInfoEditor({
                         <WkButton
                             size="sm"
                             variant="quiet"
-                            disabled={!canEdit || pending || !selected || !covered}
+                            disabled={!canEditCurrent || pending || !selected || !covered}
                             onClick={() => setConfirmRestore(true)}
                         >
                             恢复默认
@@ -647,10 +711,10 @@ export default function EntityInfoEditor({
                         <WkButton
                             size="sm"
                             variant="primary"
-                            disabled={!canEdit || pending || !selected || !dirty || !validation?.ok}
+                            disabled={!canEditCurrent || pending || !selected || !dirty || !validation?.ok}
                             onClick={onSave}
                         >
-                            {pending ? '保存中…' : canEdit ? '保存' : '保存（仅管理员）'}
+                            {pending ? '保存中…' : canEditCurrent ? '保存' : '保存（仅管理员）'}
                         </WkButton>
                     </div>
                 </section>
