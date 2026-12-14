@@ -55,10 +55,31 @@ export interface ApprovalLogEntry {
     at: number
 }
 
+/** @desc ask_table 可编辑表格的列定义：editable=false 的列只展示、不可改（如批量重命名的 before 列） */
+export interface TableColumn {
+    key: string
+    label: string
+    editable?: boolean
+    placeholder?: string
+}
+
+/** @desc 表格的一行：key → 单元格文本 */
+export type TableRow = Record<string, string>
+
+/** @desc 交给用户填写的表格卡负载；answer 一旦提交即锁定，不可再编辑 */
+export interface TablePayload {
+    title: string
+    description?: string
+    columns: TableColumn[]
+    rows: TableRow[]
+    answer?: TableRow[]
+}
+
 /** @desc 活动流（渲染顺序 = 发生顺序） */
 export type AgentActivity =
     | { kind: 'user'; text: string }
     | { kind: 'ask'; question: string; options?: string[]; answer?: string }
+    | ({ kind: 'table' } & TablePayload)
     | { kind: 'text'; text: string }
     | { kind: 'reasoning'; text: string }
     | { kind: 'status'; text: string }

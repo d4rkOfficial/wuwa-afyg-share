@@ -13,9 +13,15 @@ import { Icon } from '@iconify/react'
 import { AiClientError, chatCompletionStream, type ChatMessage } from '@/lib/ai/client'
 import { loadAiConfig, saveAiConfig, DEFAULT_AI_CONFIG, type AiConfig } from '@/lib/ai/config'
 import { BUFF_TOOLS, executeBuffTool } from '@/lib/agent/tools/buff'
-import { INTERACTION_TOOLS, executeInteractionTool, type AskUserRequest } from '@/lib/agent/tools/interaction'
+import {
+    INTERACTION_TOOLS,
+    executeInteractionTool,
+    type AskUserRequest,
+    type AskTableRequest
+} from '@/lib/agent/tools/interaction'
 import { SUBSTAT_TOOLS, SUBSTAT_TOOL_NAMES, executeSubstatTool } from '@/lib/agent/tools/substat'
 import { PROJECT_TOOLS, PROJECT_TOOL_NAMES, executeProjectTool } from '@/lib/agent/tools/project'
+import { ENTITY_INFO_TOOLS, ENTITY_INFO_TOOL_NAMES, executeEntityInfoTool } from '@/lib/agent/tools/entity-info'
 import {
     CONTEXT_BUDGET,
     estimateMessagesTokens,
@@ -31,7 +37,15 @@ import Markdown from '@/components/agent/markdown'
 import { loadPromptSettings, savePromptSettings, type PromptSettings } from '@/lib/agent/prompt-store'
 import { wkToast } from '@/design'
 import type { EditLocksSnapshot } from '@/lib/edit-locks.shared'
-import type { AgentActivity, AgentRole, AgentTask, ApprovalDecision, ApprovalRequest, TaskStatus } from '@/lib/agent/types'
+import type {
+    AgentActivity,
+    AgentRole,
+    AgentTask,
+    ApprovalDecision,
+    ApprovalRequest,
+    TableRow,
+    TaskStatus
+} from '@/lib/agent/types'
 
 interface Props {
     role: AgentRole
@@ -69,7 +83,12 @@ const ACTIVITY_WINDOW = 30
 function taskDot(task: AgentTask, isRunning: boolean): { tone: 'running' | 'attention' | 'done' | 'idle'; label: string } {
     if (isRunning) return { tone: 'running', label: '运行中' }
     if (task.pendingApproval) return { tone: 'attention', label: '等待审批' }
-    if (task.activities.some((activity) => activity.kind === 'ask' && !activity.answer)) {
+    if (
+        task.activities.some(
+            (activity) =>
+                (activity.kind === 'ask' && !activity.answer) || (activity.kind === 'table' && !activity.answer)
+        )
+    ) {
         return { tone: 'attention', label: '等待回答' }
     }
     if (task.status === 'error') return { tone: 'attention', label: '上次运行出错' }
@@ -120,6 +139,7 @@ export default function AgentConsole({ role, locks, userId }: Props) {
      */
     const approvalRef = useRef<Record<string, (d: ApprovalDecision) => void>>({})
     const askRef = useRef<Record<string, (answer: string | null) => void>>({})
+    const tableRef = useRef<Record<string, (rows: TableRow[] | null) => void>>({})
     const [compressing, setCompressing] = useState(false)
     /**
      * @desc 两个独立的免打扰权限（都存本机，互不依赖）：
@@ -405,11 +425,92 @@ export default function AgentConsole({ role, locks, userId }: Props) {
                 return {
                     ...task,
                     status: 'running',
-                    activities: task.activities.map((a, i) => (i === target.i ? { ...a, answer } : a)),
+                    activities: task.activities.map((a, i) =>
+                        i === target.i && a.kind === 'ask' ? { ...a, answer } : a
+                    ),
                     updatedAt: Date.now()
                 }
             })
             pending(answer)
+        },
+        [patchTask]
+    )
+
+    /** @desc ask_table 工具的宿主实现：弹可编辑表格，等用户提交；同样绑定到发起运行的任务 */
+    const askTable = useCallback(
+        (taskId: string, req: AskTableRequest): Promise<TableRow[] | null> => {
+            // 自动应答：不再停下来等人填，直接把原始行（含空待填列）回给模型，让它自行判断
+            if (autoAnswer) {
+                patchTask(taskId, (task) => ({
+                    ...task,
+                    activities: [
+                        ...task.activities,
+                        {
+                            kind: 'table',
+                            title: req.title,
+                            description: req.description,
+                            columns: req.columns,
+                            rows: req.rows,
+                            answer: req.rows
+                        }
+                    ],
+                    updatedAt: Date.now()
+                }))
+                return Promise.resolve(req.rows)
+            }
+            return new Promise<TableRow[] | null>((resolve) => {
+                tableRef.current[taskId] = (rows) => {
+                    delete tableRef.current[taskId]
+                    resolve(rows)
+                }
+                patchTask(taskId, (task) => ({
+                    ...task,
+                    status: 'waiting-approval',
+                    activities: [
+                        ...task.activities,
+                        { kind: 'table', title: req.title, description: req.description, columns: req.columns, rows: req.rows }
+                    ],
+                    updatedAt: Date.now()
+                }))
+            })
+        },
+        [autoAnswer, patchTask]
+    )
+
+    /** @desc 提交表格：把最后一张未提交的表格卡标记为已提交并锁定，唤醒等待的工具 */
+    const submitTable = useCallback(
+        (taskId: string, rows: TableRow[]) => {
+            const pending = tableRef.current[taskId]
+            if (!pending) return
+            patchTask(taskId, (task) => {
+                const target = task.activities
+                    .map((a, i) => ({ a, i }))
+                    .reverse()
+                    .find((x) => x.a.kind === 'table' && !x.a.answer)
+                if (!target) return task
+                return {
+                    ...task,
+                    status: 'running',
+                    activities: task.activities.map((a, i) =>
+                        i === target.i && a.kind === 'table' ? { ...a, answer: rows } : a
+                    ),
+                    updatedAt: Date.now()
+                }
+            })
+            pending(rows)
+        },
+        [patchTask]
+    )
+
+    /** @desc 取消表格：把最后一张未提交的表格卡标记答案，避免会话恢复后仍显示"等你填写" */
+    const cancelTable = useCallback(
+        (taskId: string) => {
+            patchTask(taskId, (task) => ({
+                ...task,
+                activities: task.activities.map((a) =>
+                    a.kind === 'table' && !a.answer ? { ...a, answer: [] } : a
+                )
+            }))
         },
         [patchTask]
     )
@@ -578,9 +679,31 @@ export default function AgentConsole({ role, locks, userId }: Props) {
                     reasoningEffort: ai.reasoningEffort,
                     systemPrompt: buildAgentSystemPrompt(role, prompts),
                     task,
-                    tools: [...BUFF_TOOLS, ...SUBSTAT_TOOLS, ...PROJECT_TOOLS, ...INTERACTION_TOOLS],
+                    tools: [
+                        ...BUFF_TOOLS,
+                        ...SUBSTAT_TOOLS,
+                        ...PROJECT_TOOLS,
+                        ...ENTITY_INFO_TOOLS,
+                        ...INTERACTION_TOOLS
+                    ],
                     executeTool: (name, args) => {
-                        if (name === 'ask_user') return executeInteractionTool({ askUser: (req) => askUser(taskId, req) }, name, args)
+                        if (name === 'ask_user' || name === 'ask_table') {
+                            return executeInteractionTool(
+                                {
+                                    askUser: (req) => askUser(taskId, req),
+                                    askTable: (req) => askTable(taskId, req)
+                                },
+                                name,
+                                args
+                            )
+                        }
+                        if (ENTITY_INFO_TOOL_NAMES.has(name)) {
+                            return executeEntityInfoTool(
+                                { role, locks, requestApproval: (req) => requestApproval(taskId, req) },
+                                name,
+                                args
+                            )
+                        }
                         if (SUBSTAT_TOOL_NAMES.has(name)) {
                             return executeSubstatTool(
                                 { role, locks, requestApproval: (req) => requestApproval(taskId, req) },
@@ -636,12 +759,33 @@ export default function AgentConsole({ role, locks, userId }: Props) {
                     delete askRef.current[taskId]
                     cancelAsk(null)
                 }
+                if (tableRef.current[taskId]) {
+                    delete tableRef.current[taskId]
+                    tableRef.current[taskId]?.(null)
+                    cancelTable(taskId)
+                }
                 delete abortMapRef.current[taskId]
                 setRunningIds((prev) => prev.filter((id) => id !== taskId))
                 flushTask()
             }
         },
-        [activeId, ai, askUser, autoCompress, createTask, flushTask, locks, patchTask, persist, prompts, requestApproval, role, userId]
+        [
+            activeId,
+            ai,
+            askTable,
+            askUser,
+            autoCompress,
+            cancelTable,
+            createTask,
+            flushTask,
+            locks,
+            patchTask,
+            persist,
+            prompts,
+            requestApproval,
+            role,
+            userId
+        ]
     )
 
     const send = () => {
@@ -665,6 +809,11 @@ export default function AgentConsole({ role, locks, userId }: Props) {
         if (cancelApproval) cancelApproval({ approved: false, comment: '用户已停止' })
         const cancelAsk = askRef.current[id]
         if (cancelAsk) cancelAsk(null)
+        if (tableRef.current[id]) {
+            delete tableRef.current[id]
+            tableRef.current[id]?.(null)
+            cancelTable(id)
+        }
     }
 
     /** @desc 当前打开会话是否在跑（UI 上的「运行中 / 停止 / 发送禁用」都只跟它有关） */
@@ -682,6 +831,12 @@ export default function AgentConsole({ role, locks, userId }: Props) {
             if (activeId) answerAsk(activeId, answer)
         },
         [activeId, answerAsk]
+    )
+    const submitTableOnActive = useCallback(
+        (rows: TableRow[]) => {
+            if (activeId) submitTable(activeId, rows)
+        },
+        [activeId, submitTable]
     )
 
     const pendingApproval = active?.pendingApproval ?? null
@@ -901,6 +1056,7 @@ export default function AgentConsole({ role, locks, userId }: Props) {
                                                     }
                                                     onDecide={decideOnActive}
                                                     onAnswer={answerOnActive}
+                                                    onSubmitTable={submitTableOnActive}
                                                 />
                                             )
                                         })}
@@ -980,15 +1136,18 @@ function ActivityRow({
     expanded,
     onToggle,
     onDecide,
-    onAnswer
+    onAnswer,
+    onSubmitTable
 }: {
     activity: AgentActivity
     expanded: boolean
     onToggle: () => void
     onDecide: (requestId: string, approved: boolean, comment?: string) => void
     onAnswer: (answer: string) => void
+    onSubmitTable: (rows: TableRow[]) => void
 }) {
     if (activity.kind === 'ask') return <AskCard activity={activity} onAnswer={onAnswer} />
+    if (activity.kind === 'table') return <TableCard activity={activity} onSubmit={onSubmitTable} />
     if (activity.kind === 'user') {
         return <div className="agent-user">{activity.text}</div>
     }
@@ -1109,6 +1268,92 @@ function ActivityRow({
                 ))}
             </div>
             {!decision && <ApprovalActions requestId={request.id} onDecide={onDecide} />}
+        </div>
+    )
+}
+
+/**
+ * @desc ask_table 的可编辑表格卡。用户逐行填写后一次性提交；提交后整张表锁定不可再编辑，
+ * 已填内容回喂给模型。列 editable=false 的单元格只读展示（典型是 before 原值列）。
+ */
+function TableCard({
+    activity,
+    onSubmit
+}: {
+    activity: Extract<AgentActivity, { kind: 'table' }>
+    onSubmit: (rows: TableRow[]) => void
+}) {
+    const submitted = activity.answer !== undefined
+    const rows = submitted ? activity.answer! : activity.rows
+    const [draft, setDraft] = useState<TableRow[]>(() => activity.rows.map((r) => ({ ...r })))
+    const shown = submitted ? rows : draft
+
+    const setCell = (rowIndex: number, key: string, value: string) => {
+        setDraft((prev) => prev.map((row, i) => (i === rowIndex ? { ...row, [key]: value } : row)))
+    }
+
+    return (
+        <div className="agent-approval agent-table-card">
+            <div className="agent-approval-head">
+                <Icon icon="mdi:table-edit-outline" className="size-4" style={{ color: 'var(--agent-accent)' }} />
+                <span className="text-[12px] font-semibold">{activity.title}</span>
+                <span className="flex-1" />
+                {submitted ? (
+                    <span className="agent-chip">已提交 · 已锁定</span>
+                ) : (
+                    <span className="agent-chip" style={{ color: 'var(--agent-warn)' }}>
+                        等你填写
+                    </span>
+                )}
+            </div>
+            <div className="agent-diff">
+                {activity.description && <p className="agent-muted mb-2">{activity.description}</p>}
+                <div className="agent-table-wrap">
+                    <table className="agent-table">
+                        <thead>
+                            <tr>
+                                <th className="agent-table-idx">#</th>
+                                {activity.columns.map((col) => (
+                                    <th key={col.key}>{col.label}</th>
+                                ))}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {shown.map((row, i) => (
+                                <tr key={i}>
+                                    <td className="agent-table-idx">{i + 1}</td>
+                                    {activity.columns.map((col) =>
+                                        col.editable === false || submitted ? (
+                                            <td key={col.key} className="agent-table-cell-text">
+                                                {row[col.key] || <span className="agent-muted">—</span>}
+                                            </td>
+                                        ) : (
+                                            <td key={col.key}>
+                                                <input
+                                                    value={draft[i]?.[col.key] ?? ''}
+                                                    onChange={(e) => setCell(i, col.key, e.target.value)}
+                                                    placeholder={col.placeholder}
+                                                    className="agent-table-input"
+                                                    aria-label={`第 ${i + 1} 行 ${col.label}`}
+                                                />
+                                            </td>
+                                        )
+                                    )}
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+                {submitted && <p className="agent-muted mt-2">已提交 {rows.length} 行；表格已锁定，不可再编辑。</p>}
+            </div>
+            {!submitted && (
+                <div className="agent-approval-foot">
+                    <span className="agent-muted flex-1">填完一行填下一行，确认无误后一次性提交。</span>
+                    <button onClick={() => onSubmit(draft.map((r) => ({ ...r })))} className="agent-btn agent-btn-primary">
+                        提交表格（{draft.length} 行）
+                    </button>
+                </div>
+            )}
         </div>
     )
 }

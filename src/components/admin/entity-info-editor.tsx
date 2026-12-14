@@ -80,7 +80,6 @@ interface MergedItem extends ToolListEntry {
 interface GameInfoResponse {
     entity: GameEntity
     name: string
-    lang: string
     version: string
     source: 'upstream' | 'workshop'
     info: EntityInfo

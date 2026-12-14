@@ -328,9 +328,11 @@ body:has(.wk-workbench) footer {
     flex-direction: column;
     overflow: hidden;
     margin: 8px;
-    border: 1px solid var(--wk-line);
+    border: 1px solid var(--wk-card-line);
     border-radius: var(--wk-r-2);
-    background: var(--wk-s1);
+    background:
+        radial-gradient(120% 90% at 0% 0%, var(--wk-wash-a), transparent 58%),
+        var(--wk-s1);
     box-shadow: var(--wk-elev-1), var(--wk-inset-2);
 }
 

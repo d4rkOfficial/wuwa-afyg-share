@@ -23,6 +23,13 @@
     background: var(--wk-s1);
 }
 
+/* 桌面端：编辑台满宽，标题栏左右贴边（窄屏沿用上面的 6px/8px） */
+@media (min-width: 768px) {
+    .wk-ei-top {
+        padding-inline: 4px;
+    }
+}
+
 .wk-ei-top-title {
     padding-right: 10px;
     margin-right: 2px;

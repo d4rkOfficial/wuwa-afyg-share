@@ -67,70 +67,66 @@ const normalizeEntity = (entity: GameEntity | BuffEntityType): GameEntity => {
     return 'echo-set'
 }
 
-const normalizeLang = (lang?: string): string => (lang && lang.trim() ? lang.trim() : 'zh')
-
 const isNotFoundError = (error: unknown): boolean =>
     error instanceof Error && /not found/i.test(error.message)
 
-/** 拉取某类实体的列表（名称等基础字段）与当前数据版本。 */
-export async function fetchEntityList(
-    entity: GameEntity | BuffEntityType,
-    lang = 'zh'
-): Promise<EntityListResult> {
+// 工坊实体数据一律中文：无论上游 provider 是否支持多语言，这里固定请求 zh。
+// 早期版本有 ?lang= 开关，现已收敛；保留常量便于以后一眼看出这里是刻意写死的。
+const ENTITY_LANG = 'zh'
+
+/** 拉取某类实体的列表（名称等基础字段）与当前数据版本（一律 zh）。 */
+export async function fetchEntityList(entity: GameEntity | BuffEntityType): Promise<EntityListResult> {
     const provider = getProvider()
     const target = normalizeEntity(entity)
-    const requestedLang = normalizeLang(lang)
     const listPromise = (async (): Promise<ToolListEntry[]> => {
         switch (target) {
             case 'character':
-                return provider.getCharacterList({ lang: requestedLang })
+                return provider.getCharacterList({ lang: ENTITY_LANG })
             case 'weapon':
-                return provider.getWeaponList({ lang: requestedLang })
+                return provider.getWeaponList({ lang: ENTITY_LANG })
             case 'echo':
-                return provider.getEchoList({ lang: requestedLang })
+                return provider.getEchoList({ lang: ENTITY_LANG })
             default:
-                return provider.getEchoSetList({ lang: requestedLang })
+                return provider.getEchoSetList({ lang: ENTITY_LANG })
         }
     })()
     const [items, version] = await Promise.all([listPromise, provider.getLatestVersion()])
     return { version, items }
 }
 
-/** 拉取单个实体的默认 info（角色 / 声骸已含逐行 damageTypes）与图片。 */
+/** 拉取单个实体的默认 info（角色 / 声骸已含逐行 damageTypes）与图片（一律 zh）。 */
 export async function fetchEntityInfo(
     entity: GameEntity | BuffEntityType,
-    entityName: string,
-    lang = 'zh'
+    entityName: string
 ): Promise<EntityInfoResult> {
     const provider = getProvider()
     const target = normalizeEntity(entity)
-    const requestedLang = normalizeLang(lang)
 
     let info: EntityInfo
     try {
         switch (target) {
             case 'character':
-                info = await provider.getCharacterInfo(entityName, { lang: requestedLang, rich: true })
+                info = await provider.getCharacterInfo(entityName, { lang: ENTITY_LANG, rich: true })
                 break
             case 'weapon':
-                info = await provider.getWeaponInfo(entityName, { lang: requestedLang })
+                info = await provider.getWeaponInfo(entityName, { lang: ENTITY_LANG })
                 break
             case 'echo':
-                info = await provider.getEchoInfo(entityName, { lang: requestedLang })
+                info = await provider.getEchoInfo(entityName, { lang: ENTITY_LANG })
                 break
             default:
-                info = await provider.getEchoSetInfo(entityName, { lang: requestedLang })
+                info = await provider.getEchoSetInfo(entityName, { lang: ENTITY_LANG })
         }
     } catch (error) {
         if (isNotFoundError(error)) throw new EntityNotFoundError(target, entityName)
         throw error
     }
 
-    const assetsPromise = provider.getEntityAssets(target, entityName, { lang: requestedLang })
+    const assetsPromise = provider.getEntityAssets(target, entityName, { lang: ENTITY_LANG })
     const versionPromise = provider.getLatestVersion()
     const weaponsPromise =
         target === 'character'
-            ? provider.getRecommendedWeapons(entityName, { lang: requestedLang })
+            ? provider.getRecommendedWeapons(entityName, { lang: ENTITY_LANG })
             : Promise.resolve<string[] | undefined>(undefined)
     const [assets, version, recommendedWeapons] = await Promise.all([
         assetsPromise,

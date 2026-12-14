@@ -129,9 +129,11 @@
 .wk-folder-card {
     min-width: 0;
     overflow: hidden;
-    border: 1px solid var(--wk-line);
+    border: 1px solid var(--wk-card-line);
     border-radius: var(--wk-r-2);
-    background: var(--wk-s1);
+    background:
+        radial-gradient(120% 90% at 0% 0%, var(--wk-wash-b), transparent 58%),
+        var(--wk-s1);
     box-shadow: var(--wk-elev-1), var(--wk-inset-2);
 }
 
@@ -174,9 +176,11 @@
     min-width: 0;
     align-content: start;
     gap: 6px;
-    border: 1px solid var(--wk-line);
+    border: 1px solid var(--wk-card-line);
     border-radius: var(--wk-r-1);
-    background: var(--wk-s2);
+    background:
+        radial-gradient(120% 100% at 100% 0%, var(--wk-wash-c), transparent 62%),
+        var(--wk-s2);
     padding: 9px 10px;
 }
 
