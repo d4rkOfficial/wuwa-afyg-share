@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import './globals.css'
 import '@/design/wk-overlay.css'
 import WkTopbar from '@/components/wk/topbar'
+import HeroThemeLoader from '@/components/wk/hero-theme-loader'
 import { WkToaster } from '@/design'
 import { themeInitScript } from '@/lib/theme'
 
@@ -26,6 +27,7 @@ export default function RootLayout({
                 <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
             </head>
             <body className="flex min-h-dvh flex-col">
+                <HeroThemeLoader />
                 <WkTopbar />
                 <main className="flex-1">{children}</main>
                 <footer className="wk wk-footer">

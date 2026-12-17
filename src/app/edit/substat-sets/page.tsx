@@ -49,12 +49,10 @@ export default async function EditSubstatSetsPage() {
         /* 工作台整页不滚：高度锁在一屏内，只有编辑区内部滚动（标签栏钉顶、保存条钉底） */
         <WkRoot className="wk-workbench">
             <WkContainer className="wk-workbench-in">
-                <div className="wk-edit-top">
-                    <Link href="/substat-sets" className="wk-edit-back">
-                        <Icon icon="mdi:chevron-left" className="wk-nav-icon" aria-hidden="true" />
-                        标准词条集
+                <div className="wk-edit-top wk-edit-top--compact">
+                    <Link href="/substat-sets" className="wk-edit-back wk-edit-back--icon" aria-label="返回标准词条集" title="返回标准词条集">
+                        <Icon icon="mdi:arrow-left" className="wk-nav-icon" aria-hidden="true" />
                     </Link>
-                    <span className="wk-edit-top-title">{isAdmin ? '标准词条集管理' : '标准词条集编辑'}</span>
                 </div>
                 <div className="wk-workbench-body">
                     <SubstatEditor

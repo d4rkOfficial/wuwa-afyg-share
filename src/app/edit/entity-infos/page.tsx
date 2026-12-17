@@ -115,13 +115,10 @@ export default async function EditEntityInfosPage({
         /* 工作台整页不滚：只有左侧列表和右侧编辑区内部滚动 */
         <WkRoot className="wk-workbench">
             <WkContainer className="wk-workbench-in">
-                <div className="wk-edit-top">
-                    <Link href="/entity-infos" className="wk-edit-back">
-                        <Icon icon="mdi:chevron-left" className="wk-nav-icon" aria-hidden="true" />
-                        实体信息
+                <div className="wk-edit-top wk-edit-top--compact">
+                    <Link href="/entity-infos" className="wk-edit-back wk-edit-back--icon" aria-label="返回实体信息" title="返回实体信息">
+                        <Icon icon="mdi:arrow-left" className="wk-nav-icon" aria-hidden="true" />
                     </Link>
-                    <span className="wk-edit-top-title">{isAdmin ? '实体信息管理' : '实体信息编辑'}</span>
-                    {(initial.name || initial.entity) && <span className="wk-badge wk-badge--accent">工具箱纠错</span>}
                 </div>
                 <div className="wk-workbench-body">
                     <EntityInfoEditor

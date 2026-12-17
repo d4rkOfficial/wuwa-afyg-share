@@ -6,7 +6,7 @@ import { Icon } from '@iconify/react'
 import { upsertBuffEntity, deleteBuffEntity } from '@/lib/actions/buff-sets'
 import { setBuffSetLock } from '@/lib/actions/edit-locks'
 import { WkDialog, WkDropdown, WkIconButton, wkToast } from '@/design'
-import { useIsMobile } from '@/lib/use-mobile'
+import { useCompactViewport, useIsMobile } from '@/lib/use-mobile'
 import {
     BUFF_ENTITY_LABELS,
     BUFF_ZONE_MAP,
@@ -220,6 +220,8 @@ export default function BuffEntityEditor({
     /** @desc 「添加乘区」浮层开关：大屏右侧抽屉、小屏二级弹窗，避免常驻右列挤压编辑区 */
     const [zoneAddOpen, setZoneAddOpen] = useState(false)
     const isMobile = useIsMobile()
+    const compact = useCompactViewport()
+    const [entityToolsOpen, setEntityToolsOpen] = useState(false)
 
     const activeBuff = activeBuffIdx !== null ? buffs[activeBuffIdx] : null
     const activeZones = activeBuff?.zones ?? []
@@ -645,9 +647,7 @@ export default function BuffEntityEditor({
      *  改草稿的工具（改名 / 改细节 / 增删）直接落到编辑器列表上 —— 管理员看得见、也能继续手改；
      *  「直接写入数据库」走 `saveDraftDirect`（与保存按钮同一条服务端链路 + 管理员确认）。
      */
-    return (
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-            {/* 实体信息头：信息 + 条目级编辑锁（仅管理员可切换） */}
+    const entityHeader = (
             <div className="wk-buff-entity-head flex min-w-0 shrink-0 flex-wrap items-center gap-2 border-b border-(--wk-line) px-4 py-2.5">
                 <span className="shrink-0 rounded-sm bg-(--wk-accent) px-2 py-0.5 text-xs font-medium text-(--wk-accent-fg)">
                     {BUFF_ENTITY_LABELS[entityType]}
@@ -659,7 +659,7 @@ export default function BuffEntityEditor({
                 <span className="min-w-0 flex-1" />
                 <button
                     type="button"
-                    onClick={() => setZoneAddOpen(true)}
+                    onClick={() => { setEntityToolsOpen(false); setZoneAddOpen(true) }}
                     disabled={!activeBuff}
                     className="wk-btn wk-btn--ghost px-2 py-1 disabled:opacity-40"
                     title="打开添加乘区面板"
@@ -686,7 +686,9 @@ export default function BuffEntityEditor({
                 )}
             </div>
 
-            {/* 窄屏：左侧列表收起为「Buff 切换」下拉——条目切换始终可达（宽屏隐藏本行） */}
+    )
+
+    const buffPickerBar = (
             <div className="wk-editor-picker-mobile shrink-0 items-center gap-1.5 border-b border-(--wk-line) px-2 py-1.5">
                 <Icon icon="mdi:format-list-bulleted" className="size-3.5 shrink-0 text-(--wk-accent-text)" />
                 <div className="min-w-0 flex-1">
@@ -710,6 +712,51 @@ export default function BuffEntityEditor({
                 </Button>
             </div>
 
+    )
+
+    const entityToolsCompactBar = (
+        <div className="wk-buff-entity-compact-bar">
+            <button
+                type="button"
+                className="wk-editor-compact-trigger"
+                onClick={() => setEntityToolsOpen(true)}
+                title="实体工具"
+                aria-label="实体工具"
+            >
+                <Icon icon="mdi:tune-variant" className="wk-nav-icon" aria-hidden="true" />
+                <span>实体工具</span>
+            </button>
+        </div>
+    )
+
+    const entityToolsDialog = compact && entityToolsOpen ? (
+        <WkDialog
+            open
+            onClose={() => setEntityToolsOpen(false)}
+            title="实体工具"
+            width={520}
+            footer={
+                <button
+                    type="button"
+                    className="wk-btn wk-btn--quiet wk-btn--sm"
+                    onClick={() => setEntityToolsOpen(false)}
+                >
+                    关闭
+                </button>
+            }
+        >
+            <div className="wk-entity-tools-dialog">
+                {entityHeader}
+                {buffPickerBar}
+            </div>
+        </WkDialog>
+    ) : null
+
+    return (
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            {compact ? entityToolsCompactBar : entityHeader}
+            {!compact && buffPickerBar}
+            {entityToolsDialog}
             {/* 主体：左侧 Buff 列表（宽屏常驻）+ 右侧工作区（手工编辑 / AI 二选一） */}
             <div className="wk-editor-layout flex min-h-0 flex-1 overflow-hidden">
 

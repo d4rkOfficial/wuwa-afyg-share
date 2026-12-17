@@ -218,7 +218,7 @@
     display: grid;
     min-height: calc(100dvh - var(--wk-topbar-h) - 1px);
     place-items: center;
-    overflow: hidden;
+    overflow: visible;
     padding: 56px 16px;
     isolation: isolate;
     background:
@@ -242,11 +242,11 @@
 }
 
 .wk-hero-art--left {
-    left: -2%;
+    left: 0;
 }
 
 .wk-hero-art--right {
-    right: -2%;
+    right: 0;
 }
 
 .wk-hero-fade {
@@ -385,8 +385,8 @@
     }
 
     .wk-hero-art--right {
-        right: -24%;
-        width: 86vw;
+        right: 0;
+        width: min(92vw, 560px);
         opacity: 0.4;
         object-position: bottom center;
     }
@@ -544,4 +544,144 @@
 
 .wk-toplink-label {
     white-space: nowrap;
+}
+
+/* ── 角色主题色注入：由首页/全局主题加载器写入 --spot-*，这里映射到全站令牌 ── */
+:root {
+    --wk-accent: var(--spot-dark-accent, #45c2b4);
+    --wk-accent-text: var(--spot-dark-accent-text, #74d8cc);
+    --wk-accent-solid: var(--spot-dark-accent-solid, #147d72);
+    --wk-accent-fg: var(--spot-dark-accent-fg, #ffffff);
+    --wk-focus: var(--spot-dark-focus, #5bd0c3);
+    --wk-brand-1: var(--spot-dark-brand-1, #74d8cc);
+    --wk-brand-2: var(--spot-dark-brand-2, #45c2b4);
+    --wk-btn-grad-1: var(--spot-dark-accent-solid, #147d72);
+    --wk-btn-grad-2: var(--spot-dark-accent-2, #146f86);
+}
+
+html.light {
+    --wk-accent: var(--spot-light-accent, #0f7a6f);
+    --wk-accent-text: var(--spot-light-accent-text, #0d6e64);
+    --wk-accent-solid: var(--spot-light-accent-solid, #0f766e);
+    --wk-accent-fg: var(--spot-light-accent-fg, #ffffff);
+    --wk-focus: var(--spot-light-focus, #0f7a6f);
+    --wk-brand-1: var(--spot-light-brand-1, #0f766e);
+    --wk-brand-2: var(--spot-light-brand-2, #0e6f86);
+    --wk-btn-grad-1: var(--spot-light-accent-solid, #0f766e);
+    --wk-btn-grad-2: var(--spot-light-accent-2, #0e6f86);
+}
+
+.wk-btn--primary {
+    background: linear-gradient(135deg, var(--wk-btn-grad-1), var(--wk-btn-grad-2));
+}
+
+.wk-btn--primary:hover:not(:disabled) {
+    background: linear-gradient(135deg, var(--wk-btn-grad-1), var(--wk-btn-grad-2));
+    filter: brightness(1.08);
+}
+
+/* 立绘贴住视口底部，滚动页面时不跟着内容走 */
+.wk-hero-art {
+    position: fixed;
+    top: auto;
+    bottom: 0;
+    height: min(92dvh, 900px);
+    width: min(38vw, 500px);
+    /* 左右边缘用柔和蒙版过渡，贴边溢出时不出现生硬的裁切线 */
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
+}
+
+.wk-hero-title {
+    color: var(--wk-accent-text);
+    background: linear-gradient(120deg, var(--wk-brand-1), var(--wk-brand-2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-shadow: none;
+}
+
+@media (max-width: 767px) {
+    .wk-hero-art {
+        height: min(78dvh, 680px);
+        width: min(86vw, 560px);
+    }
+}
+
+/* ── 上游图鉴富文本 ─────────────────────────────────────────────────────── */
+.wk-rich {
+    color: var(--wk-fg-2);
+    font-size: var(--wk-t-body);
+    line-height: 1.8;
+    overflow-wrap: anywhere;
+}
+
+.wk-rich br {
+    display: block;
+    content: '';
+    margin-top: 0.35rem;
+}
+
+.wk-rich .rich-color-title {
+    color: var(--wk-fg);
+    font-weight: 700;
+}
+
+.wk-rich .rich-color-highlight,
+.wk-rich .rich-te {
+    color: var(--wk-accent-text);
+    font-weight: 600;
+}
+
+.wk-rich .rich-color-ice { color: var(--element-冷凝); }
+.wk-rich .rich-color-fire { color: var(--element-热熔); }
+.wk-rich .rich-color-thunder { color: var(--element-导电); }
+.wk-rich .rich-color-wind { color: var(--element-气动); }
+.wk-rich .rich-color-light { color: var(--element-衍射); }
+.wk-rich .rich-color-dark { color: var(--element-湮灭); }
+
+.wk-rich .rich-size-xl {
+    font-size: var(--wk-t-lead);
+    font-weight: 700;
+}
+
+.wk-rich .rich-size-xs {
+    display: none;
+}
+
+.wk-rich .rich-highlight {
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--wk-accent) 20%, transparent);
+    padding: 0 0.3em;
+}
+
+.wk-rich .rich-num {
+    color: var(--wk-accent-text);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+
+/* 编辑页返回按钮只保留图标 */
+.wk-edit-top--compact {
+    gap: 4px;
+    padding: 4px 8px;
+    border-bottom: 0;
+    background: transparent;
+}
+
+.wk-edit-back--icon {
+    display: inline-flex;
+    width: var(--wk-h-sm);
+    height: var(--wk-h-sm);
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--wk-line);
+    border-radius: var(--wk-r-1);
+    color: var(--wk-fg-2);
+}
+
+.wk-edit-back--icon:hover {
+    background: var(--wk-s2);
+    color: var(--wk-fg);
 }

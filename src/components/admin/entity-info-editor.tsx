@@ -11,11 +11,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { Icon } from '@iconify/react'
 import { deleteEntityInfo, upsertEntityInfo } from '@/lib/actions/entity-infos'
+import { useCompactViewport } from '@/lib/use-mobile'
 import { setEntityInfoLock } from '@/lib/actions/edit-locks'
 import {
     WkBadge,
     WkButton,
     WkConfirm,
+    WkDialog,
     WkEmpty,
     WkInput,
     WkLoading,
@@ -190,6 +192,8 @@ export default function EntityInfoEditor({
     const initialSelected = initialName || fallbackSelected
 
     const [entityType, setEntityType] = useState<GameEntity>(linkedType)
+    const compact = useCompactViewport()
+    const [toolbarOpen, setToolbarOpen] = useState(false)
     const [search, setSearch] = useState('')
     const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all')
     const [selected, setSelected] = useState<string | null>(initialSelected)
@@ -554,10 +558,7 @@ export default function EntityInfoEditor({
         }
     }
 
-    return (
-        <div className="wk-ei-shell">
-            <div className="wk-ei-top">
-                <span className="wk-ei-top-title">{title}</span>
+    const toolbar = <div className="wk-ei-top">                <span className="wk-ei-top-title">{title}</span>
                 <span className="wk-ei-seg-wrap">
                     <WkSegmented
                         options={TAB_OPTIONS}
@@ -589,8 +590,78 @@ export default function EntityInfoEditor({
                 {versions[entityType] ? (
                     <span className="wk-ei-note">版本 {versions[entityType]}</span>
                 ) : null}
-            </div>
+</div>
 
+    const compactToolbar = (
+        <>
+            <div className="wk-ei-top wk-ei-top--compact">
+                <WkButton
+                    type="button"
+                    size="sm"
+                    variant="quiet"
+                    onClick={() => setToolbarOpen(true)}
+                    title="编辑工具栏"
+                    aria-label="编辑工具栏"
+                    leading={<Icon icon="mdi:tune-variant" className="wk-nav-icon" aria-hidden="true" />}
+                >
+                    工具
+                </WkButton>
+            </div>
+            {toolbarOpen && (
+                <WkDialog
+                    open
+                    onClose={() => setToolbarOpen(false)}
+                    title="编辑工具栏"
+                    width={520}
+                    footer={
+                        <WkButton size="sm" variant="quiet" onClick={() => setToolbarOpen(false)}>
+                            关闭
+                        </WkButton>
+                    }
+                >
+                    <div className="wk-ei-toolbar-dialog">
+                        <div className="wk-ei-top">                <span className="wk-ei-top-title">{title}</span>
+                <span className="wk-ei-seg-wrap">
+                    <WkSegmented
+                        options={TAB_OPTIONS}
+                        value={entityType}
+                        onChange={changeEntity}
+                        ariaLabel="实体类型"
+                    />
+                </span>
+                <span className="wk-ei-search">
+                    <Icon icon="mdi:magnify" width={15} height={15} className="wk-ei-search-icon" aria-hidden="true" />
+                    <WkInput
+                        className="wk-ei-search-input"
+                        value={search}
+                        placeholder="搜索实体名"
+                        aria-label="搜索实体"
+                        onChange={(event) => setSearch(event.target.value)}
+                    />
+                </span>
+                <span className="wk-ei-seg-wrap">
+                    <WkSegmented
+                        options={SOURCE_OPTIONS}
+                        value={sourceFilter}
+                        onChange={setSourceFilter}
+                        ariaLabel="来源筛选"
+                    />
+                </span>
+                <WkSpacer />
+                <WkBadge tone={status.tone}>{status.text}</WkBadge>
+                {versions[entityType] ? (
+                    <span className="wk-ei-note">版本 {versions[entityType]}</span>
+                ) : null}
+</div>
+                    </div>
+                </WkDialog>
+            )}
+        </>
+    )
+
+    return (
+        <div className="wk-ei-shell">
+            {compact ? compactToolbar : toolbar}
             <div className="wk-ei-body">
                 <aside className="wk-ei-side" aria-label="实体列表">
                     <div className="wk-ei-side-head">

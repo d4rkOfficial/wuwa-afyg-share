@@ -100,13 +100,10 @@ export default async function EditBuffSetsPage({
            页面不再有标题块：快照入口挂在标签栏右端，编辑区占满顶栏以下。 */
         <WkRoot className="wk-workbench">
             <WkContainer className="wk-workbench-in">
-                <div className="wk-edit-top">
-                    <Link href="/buff-sets" className="wk-edit-back">
-                        <Icon icon="mdi:chevron-left" className="wk-nav-icon" aria-hidden="true" />
-                        Buff 集
+                <div className="wk-edit-top wk-edit-top--compact">
+                    <Link href="/buff-sets" className="wk-edit-back wk-edit-back--icon" aria-label="返回 Buff 集" title="返回 Buff 集">
+                        <Icon icon="mdi:arrow-left" className="wk-nav-icon" aria-hidden="true" />
                     </Link>
-                    <span className="wk-edit-top-title">{isAdmin ? 'Buff 集管理' : 'Buff 集编辑'}</span>
-                    {(initial.name || initial.entity) && <span className="wk-badge wk-badge--accent">工具箱纠错</span>}
                 </div>
                 <div className="wk-workbench-body">
                     <BuffEditor

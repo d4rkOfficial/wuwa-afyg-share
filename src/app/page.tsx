@@ -6,10 +6,12 @@ import ProjectFilters from '@/components/wk/project-filters'
 import Pagination from '@/components/wk/pagination'
 import SetupNotice from '@/components/setup-notice'
 import AnnouncementBar from '@/components/wk/announcement-bar'
+import HeroArt from '@/components/wk/hero-art'
 import { WkContainer, WkEmpty, WkRoot } from '@/design'
 import { createClient, hasEnv } from '@/lib/supabase/server'
 import { getLatestCharElements } from '@/lib/data/char-elements-latest'
 import { getAvatarIcons, getCharacterPortraits } from '@/lib/data/avatar-icons'
+import { hourBucket, listHeroCharacters, pickHeroCharacters } from '@/lib/utils/hero-theme'
 import { LIST_COLUMNS } from '@/lib/project/query'
 import { isExpiredProject } from '@/lib/utils/expiry'
 import { formatCount } from '@/lib/utils/format'
@@ -83,15 +85,8 @@ export default async function HomePage({
         getCharacterPortraits()
     ])
     const portraits = portraitMaps ?? {}
-    const preferredPortraits = ['守岸人', '今汐', '长离', '椿', '散华', '吟霖', '珂莱塔', '菲比', '布兰特', '赞妮']
-        .map((name) => ({ name, url: portraits[name] }))
-        .filter((item): item is { name: string; url: string } => Boolean(item.url))
-    const remainingPortraits = Object.entries(portraits)
-        .filter(([name, url]) => !!url && !preferredPortraits.some((item) => item.name === name))
-        .map(([name, url]) => ({ name, url }))
-    const heroArt = [...preferredPortraits, ...remainingPortraits].slice(0, 2)
-    const leftArt = heroArt[0]?.url ?? '/hero-left.svg'
-    const rightArt = heroArt[1]?.url ?? '/hero-right.svg'
+    const heroCharacters = listHeroCharacters(portraits)
+    const heroPicks = pickHeroCharacters(heroCharacters, hourBucket())
     const announcements = (announcementRows ?? []) as AnnouncementRow[]
     // 访客没必要看一个「暂无公告」的空卡片占据首屏；管理员需要它作为发布入口
     const showAnnouncements = announcements.length > 0 || viewer.isAdmin
@@ -128,13 +123,9 @@ export default async function HomePage({
     return (
         <WkRoot>
             <section className="wk-home-hero" aria-label="椰果工坊">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img className="wk-hero-art wk-hero-art--left" src={leftArt} alt="" aria-hidden="true" />
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img className="wk-hero-art wk-hero-art--right" src={rightArt} alt="" aria-hidden="true" />
+                <HeroArt initialPicks={heroPicks} />
                 <div className="wk-hero-fade" aria-hidden="true" />
                 <div className="wk-hero-content">
-                    <span className="wk-hero-kicker">《鸣潮》排轴拉表工程与共享数据</span>
                     <h1 className="wk-hero-title">椰果工坊</h1>
                     <p className="wk-hero-sub">分享、浏览和克隆拉表排轴工程，同步全站 Buff 与词条数据。</p>
                     <div className="wk-hero-actions">

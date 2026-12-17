@@ -28,8 +28,8 @@
    内容区自己按「多张卡片」组织。工作台页面隐藏站点页脚（否则底栏永远差一点）。 */
 .wk-workbench {
     display: flex;
-    height: calc(100dvh - 57px);
-    min-height: 380px;
+    height: calc(100dvh - var(--wk-topbar-h) - 1px);
+    min-height: 0;
     flex-direction: column;
     overflow: hidden;
 }
@@ -261,7 +261,7 @@ body:has(.wk-workbench) footer {
     background: var(--wk-s1);
     box-shadow: var(--wk-elev-1), var(--wk-inset-2);
 }
-@media (max-width: 900px), (orientation: portrait) {
+@media (max-width: 900px), (orientation: portrait), (max-height: 620px) {
     .wk-editor-layout {
         display: flex;
         flex-direction: column;
@@ -284,7 +284,7 @@ body:has(.wk-workbench) footer {
 }
 
 .wk-editor-picker-mobile { display: none; }
-@media (max-width: 900px), (orientation: portrait) {
+@media (max-width: 900px), (orientation: portrait), (max-height: 620px) {
     .wk-editor-picker-mobile { display: flex; }
 }
 
@@ -562,7 +562,7 @@ body:has(.wk-workbench) footer {
     white-space: nowrap;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 900px), (max-height: 620px) {
     .wk-substat-shell { flex-direction: column; }
 
     .wk-substat-side {
@@ -593,7 +593,7 @@ body:has(.wk-workbench) footer {
 /* ── Buff 编辑台移动端 ────────────────────────────────────────────────────
    标签栏可横向滚动；实体头允许换行；窄屏把「未保存」提示收进滚动区外，
    给标签本身留出更多可点面积。 */
-@media (max-width: 900px), (orientation: portrait) {
+@media (max-width: 900px), (orientation: portrait), (max-height: 620px) {
     .wk-buff-entity-head {
         gap: 6px;
         padding: 8px 10px;
@@ -649,5 +649,145 @@ body:has(.wk-workbench) footer {
 
     .wk-workbench-empty-body {
         padding: 18px;
+    }
+}
+
+
+/* ── 编辑台窄屏：顶部工具栏收进弹窗，这里只保留一个触发按钮 ───────────── */
+.wk-editor-compact-bar,
+.wk-buff-entity-compact-bar {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--wk-line);
+    background: var(--wk-s1);
+}
+
+.wk-editor-compact-trigger {
+    display: inline-flex;
+    max-width: 100%;
+    min-height: var(--wk-h-sm);
+    align-items: center;
+    gap: 6px;
+    padding: 0 10px;
+    border: 1px solid var(--wk-line);
+    border-radius: var(--wk-r-1);
+    background: transparent;
+    color: var(--wk-fg-2);
+    font-family: inherit;
+    font-size: var(--wk-t-meta);
+    cursor: pointer;
+}
+
+.wk-editor-compact-trigger:hover {
+    background: var(--wk-s2);
+    color: var(--wk-fg);
+}
+
+.wk-editor-compact-trigger > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wk-tabs-dialog .wk-tabs {
+    display: flex;
+    height: auto;
+    min-height: 0;
+    flex-wrap: wrap;
+    gap: 6px;
+    border-bottom: 0;
+    background: transparent;
+    padding: 0;
+    overflow: visible;
+}
+
+.wk-tabs-dialog .wk-tab {
+    max-width: none;
+    min-height: 38px;
+    border: 1px solid var(--wk-line);
+    border-radius: var(--wk-r-1);
+    background: var(--wk-s2);
+    padding: 0 4px 0 10px;
+}
+
+.wk-tabs-dialog .wk-tab[data-active='true'] {
+    border-color: var(--wk-accent);
+    background: color-mix(in srgb, var(--wk-accent) 10%, var(--wk-s1));
+}
+
+.wk-tabs-dialog .wk-tab[data-active='true']::before {
+    display: none;
+}
+
+.wk-tabs-dialog .wk-tab-name {
+    max-width: 240px;
+}
+
+.wk-tabs-dialog .wk-tab-add {
+    width: 38px;
+    height: 38px;
+    flex-shrink: 0;
+    border: 1px solid var(--wk-line);
+    border-radius: var(--wk-r-1);
+    background: transparent;
+}
+
+.wk-tabs-dialog .wk-tabs-note {
+    margin-left: 0;
+    padding: 0 4px;
+}
+
+.wk-tabs-dialog .wk-tabs-actions {
+    margin-left: auto;
+    padding: 0;
+}
+
+.wk-edit-tools-empty {
+    display: grid;
+    gap: 8px;
+    justify-items: start;
+}
+
+.wk-entity-tools-dialog {
+    display: grid;
+    gap: 8px;
+}
+
+.wk-entity-tools-dialog .wk-buff-entity-head {
+    border: 0;
+    padding: 0;
+}
+
+.wk-entity-tools-dialog .wk-editor-picker-mobile {
+    display: flex;
+}
+
+@media (max-width: 900px), (orientation: portrait), (max-height: 620px) {
+    .wk-substat-savebar,
+    .wk-editor-savebar {
+        height: auto;
+        min-height: 52px;
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 8px 10px;
+    }
+
+
+    .wk-slot-sub-row {
+        grid-template-columns: minmax(0, 1fr) 88px auto;
+    }
+
+    .wk-substat-side {
+        max-height: 45dvh;
+    }
+}
+
+@media (max-width: 420px) {
+    .wk-slot-sub-row {
+        grid-template-columns: minmax(0, 1fr) 80px auto;
+        gap: 6px;
     }
 }

@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation'
 import { Icon } from '@iconify/react'
 import SubstatCharacterEditor from './substat-character-editor'
 import { WkButton, WkConfirm, WkDialog, WkInput } from '@/design'
+import { useCompactViewport } from '@/lib/use-mobile'
 import { fetchEntityList } from '@/lib/upstream'
 import type { StandardSubstatSetRow } from '@/lib/types/db'
 
@@ -30,6 +31,8 @@ export default function SubstatEditor({
     globalLocked?: boolean
 }) {
     const router = useRouter()
+    const compact = useCompactViewport()
+    const [toolsOpen, setToolsOpen] = useState(false)
     const [opened, setOpened] = useState<string[]>([])
     const [activeKey, setActiveKey] = useState<string | null>(null)
     const [dirtyMap, setDirtyMap] = useState<Record<string, boolean>>({})
@@ -98,6 +101,93 @@ export default function SubstatEditor({
 
     const dirtyCount = Object.values(dirtyMap).filter(Boolean).length
 
+    const activeName = activeKey && opened.includes(activeKey) ? activeKey : opened[0] ?? null
+
+    const tabsBar = (
+                <div className="wk-tabs" role="tablist" aria-label="已打开的角色">
+                    {opened.map((name) => {
+                        const active = name === activeKey
+                        const dirty = !!dirtyMap[name]
+                        const locked = !!substatLocks[name]
+                        return (
+                            <div key={name} className="wk-tab" data-active={active} data-dirty={dirty} data-locked={locked}>
+                                <button
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={active}
+                                    className="wk-tab-name"
+                                    onClick={() => { setActiveKey(name); setToolsOpen(false) }}
+                                    title={locked ? `${name}（已被管理员锁定）` : name}
+                                >
+                                    {name}
+                                </button>
+                                {locked && (
+                                    <Icon
+                                        icon="mdi:lock-outline"
+                                        width={11}
+                                        height={11}
+                                        className="wk-tab-lock"
+                                        aria-label="仅管理员可编辑"
+                                    />
+                                )}
+                                {dirty && <span className="wk-tab-dirty" aria-label="有未保存改动" />}
+                                <button
+                                    type="button"
+                                    className="wk-tab-close"
+                                    aria-label={`关闭 ${name}`}
+                                    title={dirty ? '有未保存改动，关闭前会确认' : '关闭'}
+                                    onClick={() => (dirty ? setClosing(name) : close(name))}
+                                >
+                                    <Icon icon="mdi:close" width={12} height={12} />
+                                </button>
+                            </div>
+                        )
+                    })}
+                    <button
+                        type="button"
+                        className="wk-tab-add"
+                        aria-label="添加角色"
+                        title="添加角色"
+                        onClick={() => { setToolsOpen(false); setPickerOpen(true) }}
+                    >
+                        <Icon icon="mdi:plus" width={14} height={14} />
+                    </button>
+                    {dirtyCount > 0 && <span className="wk-tabs-note">未保存 {dirtyCount}</span>}
+                </div>
+
+    )
+
+    const compactTrigger = (
+        <div className="wk-editor-compact-bar">
+            <button
+                type="button"
+                className="wk-editor-compact-trigger"
+                onClick={() => setToolsOpen(true)}
+                title="编辑工具栏"
+                aria-label="编辑工具栏"
+            >
+                <Icon icon="mdi:menu" className="wk-nav-icon" aria-hidden="true" />
+                <span>{activeName ?? title}</span>
+            </button>
+        </div>
+    )
+
+    const compactDialog = compact && toolsOpen ? (
+        <WkDialog
+            open
+            onClose={() => setToolsOpen(false)}
+            title="编辑工具栏"
+            width={560}
+            footer={
+                <WkButton size="sm" variant="quiet" onClick={() => setToolsOpen(false)}>
+                    关闭
+                </WkButton>
+            }
+        >
+            <div className="wk-tabs-dialog">{tabsBar}</div>
+        </WkDialog>
+    ) : null
+
     const picker = (
         <WkDialog
             open={pickerOpen}
@@ -162,14 +252,13 @@ export default function SubstatEditor({
         return (
             <>
                 <div className="wk-workbench-empty">
-                    <div className="wk-workbench-empty-head">
-                        <span className="wk-workbench-title">{title}</span>
-                    </div>
+                    {!compact && (
+                        <div className="wk-workbench-empty-head">
+                            <span className="wk-workbench-title">{title}</span>
+                        </div>
+                    )}
                     <div className="wk-workbench-empty-body">
                         <p style={{ fontSize: 'var(--wk-t-lead)' }}>还没有打开角色</p>
-                        <p className="wk-meta" style={{ maxWidth: 460 }}>
-                            从角色列表里添加要编辑的对象，一个角色一个标签页；左侧列出五个声骸部位，点哪个改哪个。
-                        </p>
                         <WkButton
                             variant="primary"
                             size="md"
@@ -180,6 +269,7 @@ export default function SubstatEditor({
                         </WkButton>
                     </div>
                 </div>
+                {compactDialog}
                 {picker}
             </>
         )
@@ -188,57 +278,7 @@ export default function SubstatEditor({
     return (
         <>
             <div className="wk-tabs-card">
-                <div className="wk-tabs" role="tablist" aria-label="已打开的角色">
-                    {opened.map((name) => {
-                        const active = name === activeKey
-                        const dirty = !!dirtyMap[name]
-                        const locked = !!substatLocks[name]
-                        return (
-                            <div key={name} className="wk-tab" data-active={active} data-dirty={dirty} data-locked={locked}>
-                                <button
-                                    type="button"
-                                    role="tab"
-                                    aria-selected={active}
-                                    className="wk-tab-name"
-                                    onClick={() => setActiveKey(name)}
-                                    title={locked ? `${name}（已被管理员锁定）` : name}
-                                >
-                                    {name}
-                                </button>
-                                {locked && (
-                                    <Icon
-                                        icon="mdi:lock-outline"
-                                        width={11}
-                                        height={11}
-                                        className="wk-tab-lock"
-                                        aria-label="仅管理员可编辑"
-                                    />
-                                )}
-                                {dirty && <span className="wk-tab-dirty" aria-label="有未保存改动" />}
-                                <button
-                                    type="button"
-                                    className="wk-tab-close"
-                                    aria-label={`关闭 ${name}`}
-                                    title={dirty ? '有未保存改动，关闭前会确认' : '关闭'}
-                                    onClick={() => (dirty ? setClosing(name) : close(name))}
-                                >
-                                    <Icon icon="mdi:close" width={12} height={12} />
-                                </button>
-                            </div>
-                        )
-                    })}
-                    <button
-                        type="button"
-                        className="wk-tab-add"
-                        aria-label="添加角色"
-                        title="添加角色"
-                        onClick={() => setPickerOpen(true)}
-                    >
-                        <Icon icon="mdi:plus" width={14} height={14} />
-                    </button>
-                    {dirtyCount > 0 && <span className="wk-tabs-note">未保存 {dirtyCount}</span>}
-                </div>
-
+                {compact ? compactTrigger : tabsBar}
                 <div className="wk-tabs-body">
                     {opened.map((name) => (
                         <div
@@ -271,6 +311,7 @@ export default function SubstatEditor({
                 </div>
             </div>
 
+            {compactDialog}
             {picker}
 
             <WkConfirm

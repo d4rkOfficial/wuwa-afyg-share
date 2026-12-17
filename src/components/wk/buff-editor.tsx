@@ -13,7 +13,8 @@ import { useRouter } from 'next/navigation'
 import { Icon } from '@iconify/react'
 import BuffEntityEditor from '@/components/admin/buff-entity-editor'
 import BuffEntityPicker from './buff-entity-picker'
-import { WkButton, WkConfirm, wkToast } from '@/design'
+import { WkButton, WkConfirm, WkDialog, wkToast } from '@/design'
+import { useCompactViewport } from '@/lib/use-mobile'
 import type { EntityIconMaps } from '@/lib/data/avatar-icons'
 import type { BuffEntityType, BuffFolderRow, BuffSetRow } from '@/lib/types/db'
 
@@ -52,6 +53,8 @@ export default function BuffEditor({
     initialName?: string
 }) {
     const router = useRouter()
+    const compact = useCompactViewport()
+    const [toolsOpen, setToolsOpen] = useState(false)
 
     const entities = useMemo<Entity[]>(() => {
         const map = new Map<string, Entity>()
@@ -124,47 +127,9 @@ export default function BuffEditor({
 
     const dirtyCount = Object.values(dirtyMap).filter(Boolean).length
 
-    if (opened.length === 0) {
-        return (
-            <>
-                {/* 没打开实体：占位卡片几乎撑满整屏，只留一点边距；标题与快照入口都放进这张卡片里 */}
-                <div className="wk-workbench-empty">
-                    <div className="wk-workbench-empty-head">
-                        <span className="wk-workbench-title">{title}</span>
-                        {action && <span className="wk-spacer" />}
-                        {action}
-                    </div>
-                    <div className="wk-workbench-empty-body">
-                        <p style={{ fontSize: 'var(--wk-t-lead)' }}>还没有打开实体</p>
-                        <p className="wk-meta" style={{ maxWidth: 460 }}>
-                            搜索并选择一个实体开始编辑；标签页之间切换不会丢未保存的改动。
-                        </p>
-                        <WkButton
-                            variant="primary"
-                            size="md"
-                            onClick={() => setPickerOpen(true)}
-                            leading={<Icon icon="mdi:folder-search-outline" className="wk-nav-icon" aria-hidden="true" />}
-                        >
-                            打开实体
-                        </WkButton>
-                    </div>
-                </div>
-                <BuffEntityPicker
-                    open={pickerOpen}
-                    entities={entities}
-                    counts={countMap}
-                    locks={buffLocks}
-                    icons={entityIcons}
-                    onPick={openEntity}
-                    onClose={() => setPickerOpen(false)}
-                />
-            </>
-        )
-    }
+    const activeEntity = opened.find((item) => item.key === activeKey) ?? opened[0] ?? null
 
-    return (
-        <>
-            <div className="wk-tabs-card">
+    const tabsBar = (
                 <div className="wk-tabs" role="tablist" aria-label="已打开的实体">
                     {opened.map((entity) => {
                         const active = entity.key === activeKey
@@ -183,7 +148,7 @@ export default function BuffEditor({
                                     role="tab"
                                     aria-selected={active}
                                     className="wk-tab-name"
-                                    onClick={() => setActiveKey(entity.key)}
+                                    onClick={() => { setActiveKey(entity.key); setToolsOpen(false) }}
                                     title={locked ? `${entity.entityName}（已被管理员锁定）` : entity.entityName}
                                 >
                                     {entity.entityName}
@@ -216,7 +181,7 @@ export default function BuffEditor({
                         className="wk-tab-add"
                         aria-label="打开实体"
                         title="打开实体"
-                        onClick={() => setPickerOpen(true)}
+                        onClick={() => { setToolsOpen(false); setPickerOpen(true) }}
                     >
                         <Icon icon="mdi:plus" width={14} height={14} />
                     </button>
@@ -224,6 +189,82 @@ export default function BuffEditor({
                     {action && <div className="wk-tabs-actions">{action}</div>}
                 </div>
 
+    )
+
+    const compactTrigger = (
+        <div className="wk-editor-compact-bar">
+            <button
+                type="button"
+                className="wk-editor-compact-trigger"
+                onClick={() => setToolsOpen(true)}
+                title="编辑工具栏"
+                aria-label="编辑工具栏"
+            >
+                <Icon icon="mdi:menu" className="wk-nav-icon" aria-hidden="true" />
+                <span>{activeEntity?.entityName ?? title}</span>
+            </button>
+        </div>
+    )
+
+    const compactDialog = compact && toolsOpen ? (
+        <WkDialog
+            open
+            onClose={() => setToolsOpen(false)}
+            title="编辑工具栏"
+            width={560}
+            footer={
+                <WkButton size="sm" variant="quiet" onClick={() => setToolsOpen(false)}>
+                    关闭
+                </WkButton>
+            }
+        >
+            {tabsBar ? <div className="wk-tabs-dialog">{tabsBar}</div> : action ? <div className="wk-edit-tools-empty">{action}</div> : null}
+        </WkDialog>
+    ) : null
+
+    if (opened.length === 0) {
+        return (
+            <>
+                {/* 没打开实体：占位卡片几乎撑满整屏，只留一点边距；标题与快照入口都放进这张卡片里 */}
+                {compact && action ? compactTrigger : null}
+                <div className="wk-workbench-empty">
+                    {!compact && (
+                        <div className="wk-workbench-empty-head">
+                            <span className="wk-workbench-title">{title}</span>
+                            {action && <span className="wk-spacer" />}
+                            {action}
+                        </div>
+                    )}
+                    <div className="wk-workbench-empty-body">
+                        <p style={{ fontSize: 'var(--wk-t-lead)' }}>还没有打开实体</p>
+                        <WkButton
+                            variant="primary"
+                            size="md"
+                            onClick={() => setPickerOpen(true)}
+                            leading={<Icon icon="mdi:folder-search-outline" className="wk-nav-icon" aria-hidden="true" />}
+                        >
+                            打开实体
+                        </WkButton>
+                    </div>
+                </div>
+                {compactDialog}
+                <BuffEntityPicker
+                    open={pickerOpen}
+                    entities={entities}
+                    counts={countMap}
+                    locks={buffLocks}
+                    icons={entityIcons}
+                    onPick={openEntity}
+                    onClose={() => setPickerOpen(false)}
+                />
+            </>
+        )
+    }
+
+    return (
+        <>
+            <div className="wk-tabs-card">
+                {compact ? compactTrigger : tabsBar}
                 <div className="wk-tabs-body">
                     {opened.map((entity) => (
                         <div
@@ -272,6 +313,7 @@ export default function BuffEditor({
                 </div>
             </div>
 
+            {compactDialog}
             <BuffEntityPicker
                 open={pickerOpen}
                 entities={entities}

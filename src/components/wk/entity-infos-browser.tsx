@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Icon } from '@iconify/react'
 import { WkBadge, WkButton, WkDialog, WkInput, WkSegmented } from '@/design'
+import RichText from '@/components/wk/rich-text'
 import type { ToolListEntry } from '@/lib/upstream'
 import type { GameEntity, CharacterInfo, WeaponInfo, EchoInfo, EchoSetInfo } from '@/lib/upstream/types'
 
@@ -222,6 +223,42 @@ function Section({ title, children }: { title: string; children: React.ReactNode
     )
 }
 
+function SkillValueTable({
+    values,
+    damageTypes
+}: {
+    values: Array<[string, string, string, string?, string?]>
+    damageTypes?: string[][]
+}) {
+    if (values.length === 0) return null
+    return (
+        <div className="wk-ei-table-wrap">
+            <table className="wk-ei-table">
+                <thead>
+                    <tr>
+                        <th>倍率</th>
+                        <th>数值</th>
+                        <th>属性</th>
+                        <th>伤害类型</th>
+                        <th>能量 / 偏谐</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {values.map((row, index) => (
+                        <tr key={`${row[0]}-${index}`}>
+                            <td>{row[0]}</td>
+                            <td>{row[1]}</td>
+                            <td>{row[2] || '—'}</td>
+                            <td>{(damageTypes?.[index] ?? []).join('、') || '—'}</td>
+                            <td>{[row[3], row[4]].filter(Boolean).join(' / ') || '—'}</td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+    )
+}
+
 function InfoView({ type, info }: { type: GameEntity; info: unknown }) {
     if (!info || typeof info !== 'object') return <p className="wk-meta">没有可展示的数据</p>
     if (type === 'character') {
@@ -232,43 +269,66 @@ function InfoView({ type, info }: { type: GameEntity; info: unknown }) {
                     <WkBadge>{c.rarity} 星</WkBadge>
                     {c.element && <WkBadge>{c.element}</WkBadge>}
                     {c.weaponType && <WkBadge>{c.weaponType}</WkBadge>}
+                    {(c.tags ?? []).map((tag) => (
+                        <span
+                            key={tag.id || tag.name}
+                            className="wk-badge"
+                            style={tag.color ? { color: tag.color, borderColor: `${tag.color}55` } : undefined}
+                            title={tag.desc || tag.name}
+                        >
+                            {tag.name}
+                        </span>
+                    ))}
                 </div>
                 <Section title="90 级基础属性">
                     <div className="wk-ei-detail-grid">
                         <div><span>生命</span><strong>{c.lv90BaseStats?.hp ?? '—'}</strong></div>
                         <div><span>攻击</span><strong>{c.lv90BaseStats?.atk ?? '—'}</strong></div>
                         <div><span>防御</span><strong>{c.lv90BaseStats?.def ?? '—'}</strong></div>
-                        <div><span>谐度</span><strong>{c.lv90BaseStats?.tuneBreakBoost ?? '—'}</strong></div>
+                        <div><span>谐度增幅</span><strong>{c.lv90BaseStats?.tuneBreakBoost ?? '—'}</strong></div>
                     </div>
                 </Section>
                 {(c.inherentSkills ?? []).length > 0 && (
                     <Section title="固有技能">
                         {c.inherentSkills.map((skill, i) => (
-                            <p key={i}><strong>{skill.name}</strong>：{skill.desc}</p>
+                            <div key={i} className="wk-ei-rich-block">
+                                <strong>{skill.name}</strong>
+                                <RichText text={skill.desc} numbers />
+                            </div>
                         ))}
                     </Section>
                 )}
                 {(c.statNodes ?? []).length > 0 && (
                     <Section title="固有属性">
                         {c.statNodes.map((node, i) => (
-                            <p key={i}><strong>{node.name}</strong>：{node.desc}</p>
+                            <div key={i} className="wk-ei-rich-block">
+                                <strong>{node.name}</strong>
+                                <RichText text={node.desc} numbers />
+                            </div>
                         ))}
                     </Section>
                 )}
                 {(c.skills ?? []).length > 0 && (
                     <Section title="技能">
                         {c.skills.map((skill, i) => (
-                            <details key={i} className="wk-ei-detail-fold">
-                                <summary>{skill.name}<span className="wk-meta">{skill.type}</span></summary>
-                                <p>{skill.desc}</p>
-                            </details>
+                            <article key={`${skill.name}-${i}`} className="wk-ei-skill-card">
+                                <div className="wk-ei-skill-head">
+                                    <strong>{skill.name || skill.type}</strong>
+                                    <span className="wk-meta">{skill.type}</span>
+                                </div>
+                                {skill.desc && <RichText text={skill.desc} numbers />}
+                                <SkillValueTable values={skill.values} damageTypes={skill.damageTypes} />
+                            </article>
                         ))}
                     </Section>
                 )}
                 {(c.chains ?? []).length > 0 && (
                     <Section title="共鸣链">
                         {c.chains.map((chain, i) => (
-                            <p key={i}><strong>{i + 1} 链 · {chain.name}</strong>：{chain.desc}</p>
+                            <div key={i} className="wk-ei-rich-block">
+                                <strong>{i + 1} 链 · {chain.name}</strong>
+                                <RichText text={chain.desc} numbers />
+                            </div>
                         ))}
                     </Section>
                 )}
@@ -290,7 +350,10 @@ function InfoView({ type, info }: { type: GameEntity; info: unknown }) {
                     </div>
                 </Section>
                 <Section title="武器效果">
-                    <p><strong>{w.effect?.name}</strong>：{w.effect?.desc}</p>
+                    <div className="wk-ei-rich-block">
+                        <strong>{w.effect?.name}</strong>
+                        <RichText text={w.effect?.desc} numbers />
+                    </div>
                 </Section>
             </div>
         )
@@ -304,14 +367,11 @@ function InfoView({ type, info }: { type: GameEntity; info: unknown }) {
                     {(e.groups ?? []).map((group) => <WkBadge key={group}>{group}</WkBadge>)}
                 </div>
                 <Section title="声骸技能">
-                    <p>{e.skill?.desc}</p>
-                    {(e.skill?.values ?? []).length > 0 && (
-                        <div className="wk-ei-detail-grid">
-                            {e.skill.values.map((value, i) => (
-                                <div key={i}><span>{value[0]}</span><strong>{value[2]}</strong></div>
-                            ))}
-                        </div>
-                    )}
+                    <RichText text={e.skill?.desc} numbers />
+                    <SkillValueTable
+                        values={(e.skill?.values ?? []).map((row) => [row[0], row[1], row[2] ?? ''])}
+                        damageTypes={e.skill?.damageTypes}
+                    />
                 </Section>
             </div>
         )
@@ -321,7 +381,10 @@ function InfoView({ type, info }: { type: GameEntity; info: unknown }) {
         <div className="wk-ei-detail">
             <Section title="套装效果">
                 {Object.entries(set.bonuses ?? {}).map(([count, desc]) => (
-                    <p key={count}><strong>{count}</strong>：{desc}</p>
+                    <div key={count} className="wk-ei-rich-block">
+                        <strong>{count}</strong>
+                        <RichText text={desc} numbers />
+                    </div>
                 ))}
             </Section>
         </div>

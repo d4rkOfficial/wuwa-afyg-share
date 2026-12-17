@@ -690,7 +690,7 @@
 }
 
 /* ── 窄屏：列表在上、编辑区在下 ─────────────────────────────────────────── */
-@media (max-width: 900px) {
+@media (max-width: 900px), (max-height: 620px) {
     .wk-ei-body {
         flex-direction: column;
     }
@@ -736,7 +736,7 @@
     }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 600px), (max-height: 620px) {
     .wk-ei-top {
         gap: 6px;
         padding: 6px 8px;
@@ -905,5 +905,116 @@
 @media (max-width: 767px) {
     .wk-ei-browser-toolbar > * {
         max-width: 100%;
+    }
+}
+
+/* 展示页：富文本、技能表与全部展开的区块 */
+.wk-ei-rich-block {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--wk-line);
+    border-radius: var(--wk-r-1);
+    background: var(--wk-s2);
+}
+
+.wk-ei-rich-block strong {
+    color: var(--wk-fg);
+    font-size: var(--wk-t-body);
+    font-weight: 600;
+}
+
+.wk-ei-skill-card {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid var(--wk-card-line);
+    border-radius: var(--wk-r-2);
+    background: var(--wk-s1);
+}
+
+.wk-ei-skill-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px;
+}
+
+.wk-ei-skill-head strong {
+    color: var(--wk-fg);
+    font-size: var(--wk-t-lead);
+    font-weight: 600;
+}
+
+.wk-ei-table-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--wk-line);
+    border-radius: var(--wk-r-1);
+    background: var(--wk-s2);
+}
+
+.wk-ei-table {
+    width: 100%;
+    min-width: 520px;
+    border-collapse: collapse;
+    color: var(--wk-fg-2);
+    font-size: var(--wk-t-meta);
+}
+
+.wk-ei-table th,
+.wk-ei-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--wk-line);
+    text-align: left;
+    white-space: nowrap;
+}
+
+.wk-ei-table th {
+    background: color-mix(in srgb, var(--wk-accent) 8%, var(--wk-s1));
+    color: var(--wk-fg-3);
+    font-weight: 600;
+}
+
+.wk-ei-table tr:last-child td {
+    border-bottom: 0;
+}
+
+
+/* 实体编辑台窄屏工具栏收进弹窗 */
+.wk-ei-top--compact {
+    justify-content: flex-start;
+    border-bottom: 1px solid var(--wk-line);
+}
+
+.wk-ei-toolbar-dialog .wk-ei-top {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+
+
+.wk-ei-toolbar-dialog .wk-ei-search {
+    width: 100%;
+}
+
+.wk-ei-toolbar-dialog .wk-ei-seg-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+@media (max-width: 900px), (orientation: portrait), (max-height: 620px) {
+    .wk-ei-savebar {
+        height: auto;
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 8px 10px;
     }
 }
