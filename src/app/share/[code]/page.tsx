@@ -93,9 +93,9 @@ export default async function SharePage({ params }: { params: Promise<{ code: st
     return (
         <WkRoot>
             <WkContainer>
-                <article style={{ display: 'grid', gap: 20, maxWidth: 720 }}>
+                <article style={{ display: 'grid', gap: 16, maxWidth: 860 }}>
                     {/* 标题区：标题 + 一行元信息 */}
-                    <header style={{ display: 'grid', gap: 8, paddingBottom: 16, borderBottom: '1px solid var(--wk-line)' }}>
+                    <header className="wk-card wk-card-pad" style={{ display: 'grid', gap: 10 }}>
                         <h1 style={{ fontSize: 'var(--wk-t-page)' }}>{project.title}</h1>
                         <div
                             style={{
@@ -162,7 +162,11 @@ export default async function SharePage({ params }: { params: Promise<{ code: st
                         </div>
                     )}
 
-                    {project.description && <WkMarkdown source={project.description} />}
+                    {project.description && (
+                        <div className="wk-card wk-card-pad">
+                            <WkMarkdown source={project.description} />
+                        </div>
+                    )}
 
                     {project.tags.length > 0 && (
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -175,7 +179,7 @@ export default async function SharePage({ params }: { params: Promise<{ code: st
                     )}
 
                     {/* 操作行：一个实心主操作（在工具箱中打开），其余次级 */}
-                    <div className="wk-toolbar" style={{ paddingTop: 16, borderTop: '1px solid var(--wk-line)' }}>
+                    <div className="wk-toolbar-card">
                         <ShareLinkDialog code={project.code} />
                         <Link href={`/share/${project.code}/download`} className="wk-btn">
                             下载工程 JSON

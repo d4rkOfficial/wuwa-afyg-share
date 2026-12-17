@@ -7,7 +7,6 @@ export { WkButton, WkIconButton, type WkButtonProps, type WkButtonSize, type WkB
 export {
     WkField,
     WkInput,
-    WkSelect,
     WkSegmented,
     WkSwitch,
     WkTextarea,

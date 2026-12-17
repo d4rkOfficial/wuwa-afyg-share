@@ -1,7 +1,7 @@
 'use client'
 
 // 设计系统原语 · 表单（保留 API，输出 .wk-* 类）
-import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
+import type { InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from 'react'
 
 export function Field({
     label,
@@ -37,14 +37,6 @@ export function Input({ className = '', ...rest }: InputHTMLAttributes<HTMLInput
 
 export function Textarea({ className = '', ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
     return <textarea className={`wk-textarea ${className}`} {...rest} />
-}
-
-export function Select({ className = '', children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
-    return (
-        <select className={`wk-select ${className}`} {...rest}>
-            {children}
-        </select>
-    )
 }
 
 export function Switch({

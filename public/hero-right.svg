@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 1200" preserveAspectRatio="xMidYMax meet">
+  <defs>
+    <linearGradient id="hairR" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f5d9c8" stop-opacity=".96"/>
+      <stop offset=".5" stop-color="#d6937e" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#6e3a4b" stop-opacity=".72"/>
+    </linearGradient>
+    <linearGradient id="clothR" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fbf1ec" stop-opacity=".92"/>
+      <stop offset="1" stop-color="#d2a6a9" stop-opacity=".48"/>
+    </linearGradient>
+    <mask id="fadeR">
+      <linearGradient id="fadeRg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#fff"/>
+        <stop offset=".72" stop-color="#fff"/>
+        <stop offset="1" stop-color="#000" stop-opacity="0"/>
+      </linearGradient>
+      <rect width="620" height="1200" fill="url(#fadeRg)"/>
+    </mask>
+  </defs>
+  <g mask="url(#fadeR)">
+    <path d="M330 70c-96 0-162 72-162 170 0 70 26 120 58 160-58-16-112 4-148 68-40 70-34 180 14 268 34 62 82 112 128 146h184c66-64 118-166 120-286 2-128-42-232-112-266-26-12-48-14-68-10 26-40 44-84 44-132 0-64-46-118-58-118z" fill="url(#hairR)"/>
+    <ellipse cx="300" cy="238" rx="74" ry="94" fill="#f6e2d4"/>
+    <path d="M218 220c10-64 42-100 84-100 40 0 72 36 82 100-28-22-54-32-82-32s-56 10-84 32z" fill="#f3d3bf"/>
+    <path d="M278 238c10-5 16-5 24 0" fill="none" stroke="#7a4452" stroke-width="5" stroke-linecap="round"/>
+    <path d="M316 238c10-5 16-5 24 0" fill="none" stroke="#7a4452" stroke-width="5" stroke-linecap="round"/>
+    <path d="M288 288c10 6 24 6 34 0" fill="none" stroke="#c17a74" stroke-width="4" stroke-linecap="round"/>
+    <path d="M160 478c56-42 120-56 140-56s86 14 142 56c46 36 84 112 94 214-68-28-126-24-168 2-24-42-90-42-132 0-42-26-98-28-166 0 8-102 44-176 90-216z" fill="url(#clothR)"/>
+    <path d="M122 506c-74 68-98 194-72 328 18 94 60 162 114 210l44-74c-50-58-74-134-70-228 4-86 26-166 52-236z" fill="url(#hairR)" opacity=".78"/>
+    <path d="M486 506c74 68 98 194 72 328-18 94-60 162-114 210l-44-74c50-58 74-134 70-228-4-86-26-166-52-236z" fill="url(#hairR)" opacity=".66"/>
+    <path d="M300 418v370" stroke="#ffffff" stroke-opacity=".32" stroke-width="10" stroke-linecap="round"/>
+  </g>
+</svg>

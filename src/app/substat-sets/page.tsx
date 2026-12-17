@@ -40,22 +40,19 @@ export default async function SubstatSetsPage() {
         <WkRoot>
             <WkContainer>
                 <WkPageHead
-                    title="标准 14 词条"
-                    sub={`特殊角色的整份声骸词条方案（主词条 + 副主词条 + 副词条），供工具箱一键同步 · 共 ${rows.length} 个角色`}
+                    title="标准词条集"
+                    sub={`${rows.length} 个角色的声骸词条方案`}
                     actions={
                         canEdit ? (
                             <Link
                                 href={user ? '/edit/substat-sets' : '/login?redirect=/edit/substat-sets'}
-                                className={editable ? 'wk-btn wk-btn--primary' : 'wk-btn'}
-                                title={
-                                    editable
-                                        ? '编辑锁已关闭：登录后即可编辑（被单独锁定的角色仍仅管理员可改）'
-                                        : '标准词条集编辑锁开启中：仅管理员可编辑'
-                                }
+                                className="wk-btn wk-btn--primary"
                             >
-                                {editable ? (user ? '编辑标准词条集' : '登录后编辑') : '标准词条集管理'}
+                                {user ? '编辑' : '登录后编辑'}
                             </Link>
-                        ) : null
+                        ) : (
+                            <span className="wk-badge">全局锁定</span>
+                        )
                     }
                 />
 

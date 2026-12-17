@@ -1,27 +1,27 @@
 @import 'tailwindcss';
-/* 设计系统本体：以前由 layout.tsx 用 JS import 引入，Turbopack dev 会把它当成
-   「共享的合并 CSS chunk」，热更新后偶发把整块（含顶栏/按钮/表单）从产物里丢掉，
-   改由这里用 CSS @import 内联进 global 层——和 tailwind 同一条产物，不再单独成块。 */
 @import '../design/wk.css';
+@import '../design/wk-modern.css';
 
-/* ── 全站字体：仿心书（与工具箱同源，文件见 public/fonts）── */
+/* 全站字体：正文用系统无衬线，品牌标题用仿心书，代码与数字用 JetBrains Mono */
 @font-face {
     font-family: 'FangXinShu';
     src: url('/fonts/fang-xin-shu.ttf') format('truetype');
     font-display: swap;
 }
 
-/* Tailwind 主题层：只保留字族（颜色/尺度一律走 --wk-*，见 src/design/wk.css） */
-@theme {
-    --font-sans: 'FangXinShu', 'Songti SC', SimSun, system-ui, sans-serif;
-    --font-serif: 'FangXinShu', 'Songti SC', SimSun, system-ui, sans-serif;
-    --font-mono: 'FangXinShu', ui-monospace, monospace;
+@font-face {
+    font-family: 'JetBrains Mono';
+    src: url('/fonts/jetbrains-mono.woff2') format('woff2');
+    font-weight: 400 800;
+    font-display: swap;
 }
 
-/* ──────────────────────────────────────────────────────────────
-   文档底：与 .wk 页面壳同源（都取 --wk-bg），
-   否则会出现「顶栏是纸色、页面外围是另一层浅灰」的割裂。
-   ────────────────────────────────────────────────────────────── */
+@theme {
+    --font-sans: 'PingFang SC', 'HarmonyOS Sans SC', 'Noto Sans SC', 'Microsoft YaHei', system-ui, sans-serif;
+    --font-serif: 'FangXinShu', 'Songti SC', SimSun, serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
 html,
 body {
     background: var(--wk-bg);
@@ -29,74 +29,13 @@ body {
 
 body {
     color: var(--wk-fg);
-    font-family: var(--font-sans);
-    letter-spacing: 0.01em;
-    line-height: 1.7;
+    font-family: var(--wk-font-sans);
+    letter-spacing: 0;
+    line-height: 1.6;
     -webkit-font-smoothing: antialiased;
-    /* 让 body 自成一个层叠上下文：下面的点阵用 z-index:-1 挂在它身上，
-       就能画在 body 底色之上、正文之下（否则负层会被 body 底色盖住）。 */
-    isolation: isolate;
-}
-
-/* ──────────────────────────────────────────────────────────────
-   全站点阵底（学工具箱落地页）：整屏点阵 + 越靠屏幕下缘越清楚 +
-   鼠标附近提亮一小块。卡片 / 顶栏 / 页脚都是不透明表面，会把点阵盖回去。
-   光标坐标 --wk-dot-x / --wk-dot-y 由 components/wk/dot-field.tsx 写入。
-   ────────────────────────────────────────────────────────────── */
-body::before,
-body::after {
-    content: '';
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background-image: radial-gradient(circle, var(--wk-dot) 1.15px, transparent 1.25px);
-    background-size: 17px 17px;
-}
-
-/* 底图：顶部压得很淡，越往下越实，屏幕下缘最明显 */
-body::before {
-    -webkit-mask-image: linear-gradient(
-        to bottom,
-        rgba(0, 0, 0, 0.14) 0%,
-        rgba(0, 0, 0, 0.28) 42%,
-        rgba(0, 0, 0, 0.6) 76%,
-        #000 100%
-    );
-    mask-image: linear-gradient(
-        to bottom,
-        rgba(0, 0, 0, 0.14) 0%,
-        rgba(0, 0, 0, 0.28) 42%,
-        rgba(0, 0, 0, 0.6) 76%,
-        #000 100%
-    );
-}
-
-/* 聚光灯：跟着光标走的一块，把附近的点阵提亮一档；指针离开窗口就淡掉 */
-body::after {
-    opacity: 0;
-    transition: opacity 0.3s ease;
-    background-image: radial-gradient(circle, var(--wk-dot-spot) 1.3px, transparent 1.4px);
-    -webkit-mask-image: radial-gradient(
-        circle 200px at var(--wk-dot-x, -600px) var(--wk-dot-y, -600px),
-        #000 0%,
-        rgba(0, 0, 0, 0.62) 44%,
-        transparent 78%
-    );
-    mask-image: radial-gradient(
-        circle 200px at var(--wk-dot-x, -600px) var(--wk-dot-y, -600px),
-        #000 0%,
-        rgba(0, 0, 0, 0.62) 44%,
-        transparent 78%
-    );
-}
-
-html[data-dot-spotlight] body::after {
-    opacity: 1;
 }
 
 @layer base {
-    /* 原生控件圆角兜底（遗留在编辑器内部的少量原生控件） */
     button,
     input,
     textarea,
@@ -104,7 +43,6 @@ html[data-dot-spotlight] body::after {
         border-radius: var(--wk-r-1);
     }
 
-    /* 键盘焦点：2px 焦点环，全站统一（不再用 border-color 冒充） */
     :focus-visible {
         outline: 2px solid var(--wk-focus);
         outline-offset: 2px;
@@ -116,19 +54,15 @@ html[data-dot-spotlight] body::after {
     color: var(--wk-accent-fg);
 }
 
-/* ──────────────────────────────────────────────────────────────
-   自定义滚动条：不用系统原生外观。
-   Chromium 走 ::-webkit-scrollbar；Firefox 用 scrollbar-width/color 兜底。
-   ────────────────────────────────────────────────────────────── */
 :root {
-    --sb-thumb: #333740;
-    --sb-thumb-hover: #4d525c;
+    --sb-thumb: #334044;
+    --sb-thumb-hover: #4c5c61;
     --sb-size: 10px;
 }
 
 html.light {
-    --sb-thumb: #d6cec0;
-    --sb-thumb-hover: #b6ab98;
+    --sb-thumb: #cbd6d9;
+    --sb-thumb-hover: #aebcc0;
 }
 
 * {
@@ -161,18 +95,17 @@ html.light {
     background: transparent;
 }
 
-/* 原生下拉的箭头只在「还没换成自定义下拉」的控件上出现，保留统一外观 */
+/* 暂未替换成自定义下拉的控件保留统一箭头外观 */
 select {
     appearance: none;
     -webkit-appearance: none;
-    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236f8388' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
     background-position: right 6px center;
     background-size: 14px;
     padding-right: 24px;
 }
 
-/* 动效备选：尊重 prefers-reduced-motion */
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

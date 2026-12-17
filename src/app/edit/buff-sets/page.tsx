@@ -2,6 +2,8 @@ import '@/design/wk-overlay.css'
 import '@/design/wk-editor.css'
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
+import Link from 'next/link'
+import { Icon } from '@iconify/react'
 // 旧内部组件（Buff 编辑器本体与弹窗）仍依赖这份样式，只在本路由加载
 import BuffEditor from '@/components/wk/buff-editor'
 import BuffSnapshotPanel from '@/components/admin/buff-snapshot-panel'
@@ -64,9 +66,13 @@ export default async function EditBuffSetsPage({
         return (
             <WkRoot>
                 <WkContainer>
-                    <p className="wk-meta" style={{ padding: '24px 0' }}>
-                        Buff 集编辑当前处于锁定状态（仅管理员可编辑）。需要编辑请联系管理员，或在顶栏的编辑锁里关闭它。
-                    </p>
+                    <div className="wk-empty wk-empty--card" style={{ marginTop: 24 }}>
+                        <p>Buff 集编辑当前处于锁定状态</p>
+                        <p className="wk-meta">仅管理员可编辑，需要编辑请联系管理员。</p>
+                        <Link href="/buff-sets" className="wk-btn wk-btn--sm">
+                            返回 Buff 集
+                        </Link>
+                    </div>
                 </WkContainer>
             </WkRoot>
         )
@@ -94,6 +100,14 @@ export default async function EditBuffSetsPage({
            页面不再有标题块：快照入口挂在标签栏右端，编辑区占满顶栏以下。 */
         <WkRoot className="wk-workbench">
             <WkContainer className="wk-workbench-in">
+                <div className="wk-edit-top">
+                    <Link href="/buff-sets" className="wk-edit-back">
+                        <Icon icon="mdi:chevron-left" className="wk-nav-icon" aria-hidden="true" />
+                        Buff 集
+                    </Link>
+                    <span className="wk-edit-top-title">{isAdmin ? 'Buff 集管理' : 'Buff 集编辑'}</span>
+                    {(initial.name || initial.entity) && <span className="wk-badge wk-badge--accent">工具箱纠错</span>}
+                </div>
                 <div className="wk-workbench-body">
                     <BuffEditor
                         rows={rows}

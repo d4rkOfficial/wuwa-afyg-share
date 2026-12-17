@@ -221,3 +221,25 @@ html.light .wk-card-art img {
     font-size: var(--wk-t-meta);
     color: var(--wk-fg-3);
 }
+
+/* 现代卡片交互：悬停时边界提亮，保持轻量不位移 */
+.wk-pcard {
+    transition: border-color 140ms ease-out, background-color 140ms ease-out;
+}
+
+.wk-pcard:hover {
+    border-color: color-mix(in srgb, var(--wk-accent) 52%, var(--wk-card-line));
+    background: color-mix(in srgb, var(--wk-accent) 4%, var(--wk-s1));
+}
+
+.wk-pcard:hover .wk-pcard-title {
+    color: var(--wk-accent-text);
+}
+
+.wk-pcard-title {
+    transition: color 140ms ease-out;
+}
+
+.wk-pcard-desc {
+    color: var(--wk-fg-2);
+}

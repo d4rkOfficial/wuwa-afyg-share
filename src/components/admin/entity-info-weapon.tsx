@@ -1,7 +1,7 @@
 'use client'
 
 // 武器 info 可视化编辑器：头部 / 90 级攻击 / 副词条 / 效果。
-import { WkBadge, WkField, WkInput, WkSelect, WkTextarea } from '@/design'
+import { WkBadge, WkDropdown, WkField, WkInput, WkTextarea } from '@/design'
 import { WEAPON_TYPES } from '@/lib/upstream/game-terms'
 import type { WeaponInfo } from '@/lib/upstream/types'
 import {
@@ -36,34 +36,22 @@ export default function EntityInfoWeaponEditor({
                 }
             >
                 <WkField label="稀有度">
-                    <WkSelect
+                    <WkDropdown
                         value={String(info.rarity)}
                         disabled={disabled}
-                        onChange={(event) =>
-                            patch({ rarity: Number(event.target.value) as WeaponInfo['rarity'] })
-                        }
-                    >
-                        {[1, 2, 3, 4, 5].map((rarity) => (
-                            <option key={rarity} value={rarity}>
-                                {rarity} 星
-                            </option>
-                        ))}
-                    </WkSelect>
+                        ariaLabel="稀有度"
+                        onChange={(value) => patch({ rarity: Number(value) as WeaponInfo['rarity'] })}
+                        options={[1, 2, 3, 4, 5].map((rarity) => ({ value: String(rarity), label: `${rarity} 星` }))}
+                    />
                 </WkField>
                 <WkField label="武器类型">
-                    <WkSelect
+                    <WkDropdown
                         value={info.type}
                         disabled={disabled}
-                        onChange={(event) =>
-                            patch({ type: event.target.value as WeaponInfo['type'] })
-                        }
-                    >
-                        {WEAPON_TYPES.map((weaponType) => (
-                            <option key={weaponType} value={weaponType}>
-                                {weaponType}
-                            </option>
-                        ))}
-                    </WkSelect>
+                        ariaLabel="武器类型"
+                        onChange={(value) => patch({ type: value as WeaponInfo['type'] })}
+                        options={WEAPON_TYPES.map((weaponType) => ({ value: weaponType, label: weaponType }))}
+                    />
                 </WkField>
             </EntityHead>
 

@@ -85,7 +85,7 @@ export default function SubstatSetsBrowser({
 
     return (
         <div style={{ display: 'grid', gap: 12 }}>
-            <div className="wk-toolbar">
+            <div className="wk-toolbar-card">
                 <WkInput
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}

@@ -11,17 +11,36 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Icon } from '@iconify/react'
 import { AiClientError, chatCompletionStream, type ChatMessage } from '@/lib/ai/client'
-import { loadAiConfig, saveAiConfig, DEFAULT_AI_CONFIG, type AiConfig } from '@/lib/ai/config'
-import { BUFF_TOOLS, executeBuffTool } from '@/lib/agent/tools/buff'
 import {
-    INTERACTION_TOOLS,
-    executeInteractionTool,
-    type AskUserRequest,
-    type AskTableRequest
-} from '@/lib/agent/tools/interaction'
-import { SUBSTAT_TOOLS, SUBSTAT_TOOL_NAMES, executeSubstatTool } from '@/lib/agent/tools/substat'
-import { PROJECT_TOOLS, PROJECT_TOOL_NAMES, executeProjectTool } from '@/lib/agent/tools/project'
-import { ENTITY_INFO_TOOLS, ENTITY_INFO_TOOL_NAMES, executeEntityInfoTool } from '@/lib/agent/tools/entity-info'
+    activeProfileOf,
+    createBlankAiProfile,
+    DEFAULT_AI_CONFIG,
+    deleteAiProfile,
+    loadAiConfig,
+    normalizeAiConfig,
+    saveAiProfile,
+    setActiveAiProfile,
+    type AiConfig,
+    type AiProfile
+} from '@/lib/ai/config'
+import { AGENT_TOOLS, executeAgentTool, SUBAGENT_DENY_TOOLS, type AgentToolContext } from '@/lib/agent/runtime'
+import type { AskTableRequest, AskUserRequest } from '@/lib/agent/tools/interaction'
+import type { SubagentRequest, SubagentResult } from '@/lib/agent/tools/workspace'
+import {
+    addSkill,
+    deleteSkill,
+    getSkills,
+    loadSkills,
+    renderActiveSkillListing,
+    renderPassiveSkillsPrompt,
+    replaceSkills,
+    toggleSkill,
+    updateSkill,
+    type AgentSkill
+} from '@/lib/agent/skills'
+import { loadNotes, snapshotNotes } from '@/lib/agent/notes-store'
+import { loadScripts, snapshotScripts } from '@/lib/agent/scripts-store'
+import { grantPersistConsent, hasPersistConsent, type PersistKind } from '@/lib/agent/persist-consent'
 import {
     CONTEXT_BUDGET,
     estimateMessagesTokens,
@@ -35,7 +54,7 @@ import { deleteTask, listTasks, normalizeRestoredTask, putTask } from '@/lib/age
 import { isImeComposing } from '@/lib/keyboard'
 import Markdown from '@/components/agent/markdown'
 import { loadPromptSettings, savePromptSettings, type PromptSettings } from '@/lib/agent/prompt-store'
-import { wkToast } from '@/design'
+import { WkButton, WkConfirm, WkDialog, WkDropdown, WkField, WkInput, WkSegmented, WkSwitch, WkTextarea, wkToast } from '@/design'
 import type { EditLocksSnapshot } from '@/lib/edit-locks.shared'
 import type {
     AgentActivity,
@@ -122,8 +141,18 @@ export default function AgentConsole({ role, locks, userId }: Props) {
      * 会话是彼此独立的，运行态必须按任务记；UI 只关心「当前打开的那个跑没跑」。
      */
     const [runningIds, setRunningIds] = useState<string[]>([])
-    const [ai, setAi] = useState<AiConfig>({ ...DEFAULT_AI_CONFIG })
+    const [aiConfig, setAiConfig] = useState<AiConfig>(() => ({
+        ...DEFAULT_AI_CONFIG,
+        profiles: DEFAULT_AI_CONFIG.profiles.map((item) => ({ ...item }))
+    }))
+    const ai = activeProfileOf(aiConfig)
     const [showConfig, setShowConfig] = useState(false)
+    const [showNotes, setShowNotes] = useState(false)
+    const [showScripts, setShowScripts] = useState(false)
+    const [showSkills, setShowSkills] = useState(false)
+    const [showTasks, setShowTasks] = useState(false)
+    const [showTools, setShowTools] = useState(false)
+    const [consent, setConsent] = useState<{ kind: PersistKind; detail: string; resolve: (ok: boolean) => void } | null>(null)
     // 折叠的是「过程」卡；默认全展开（用户点过才折叠）
     const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
     // 默认只渲染最近 N 条过程（长任务几百条卡会把整页拖慢，也看不清当前进度）；「显示更早」再补。
@@ -133,6 +162,8 @@ export default function AgentConsole({ role, locks, userId }: Props) {
     const [prompts, setPrompts] = useState<PromptSettings>({ extra: '' })
     /** @desc 每个任务各自的取消器：停 A 不会连带停 B */
     const abortMapRef = useRef<Record<string, AbortController>>({})
+    /** @desc 每个任务启动过的子代理记录（只用于查询与状态展示） */
+    const subagentsRef = useRef<Record<string, Array<{ id: string; name: string; status: string }>>>({})
     /**
      * @desc 待决的审批 / 提问，按任务 id 存档：
      * 多条会话可以同时各挂着一张待批卡，回答必须落回发起它的那个任务。
@@ -181,7 +212,7 @@ export default function AgentConsole({ role, locks, userId }: Props) {
             } catch {
                 /* IndexedDB 不可用时退化为纯内存会话 */
             }
-            setAi({ ...(await loadAiConfig()) })
+            setAiConfig(await loadAiConfig())
             try {
                 setAutoApprove(window.localStorage.getItem('wuwa-afyg:agent-auto-approve') === '1')
                 setAutoAnswer(window.localStorage.getItem('wuwa-afyg:agent-auto-answer') === '1')
@@ -561,8 +592,9 @@ export default function AgentConsole({ role, locks, userId }: Props) {
                 {
                     baseUrl: ai.baseUrl.trim() || undefined,
                     model: ai.model.trim() || undefined,
-                    direct: ai.direct,
-                    maxOutputTokens: 1600
+                    direct: ai.directRequest,
+                    maxOutputTokens: 1600,
+                    headers: ai.headers
                 }
             )
             return (result.content || '').trim()
@@ -671,59 +703,176 @@ export default function AgentConsole({ role, locks, userId }: Props) {
             setRunningIds((prev) => (prev.includes(taskId) ? prev : [...prev, taskId]))
 
             try {
+                await loadNotes()
+                await loadScripts()
+                await loadSkills()
+                const skills = getSkills()
+                const systemPrompt = [
+                    buildAgentSystemPrompt(role, prompts),
+                    renderPassiveSkillsPrompt(skills),
+                    renderActiveSkillListing(skills)
+                ]
+                    .filter(Boolean)
+                    .join('\n\n')
+
+                const requestPersistConsent = (kind: PersistKind, detail: string): Promise<boolean> => {
+                    if (hasPersistConsent(kind)) return Promise.resolve(true)
+                    return new Promise<boolean>((resolve) => setConsent({ kind, detail, resolve }))
+                }
+
+                const runSubagentTool = async (request: SubagentRequest): Promise<SubagentResult> => {
+                    const profile = ai
+                    const apiKey = profile.apiKey.trim()
+                    if (!apiKey) return { ok: false, text: '', error: '未配置 API Key' }
+                    const allow =
+                        Array.isArray(request.allowTools) && request.allowTools.length > 0
+                            ? new Set(request.allowTools.map((name) => String(name).trim()))
+                            : null
+                    const tools = AGENT_TOOLS.filter((tool) => {
+                        const name = tool.function.name
+                        if (SUBAGENT_DENY_TOOLS.has(name)) return false
+                        return !allow || allow.has(name)
+                    })
+                    const messages: ChatMessage[] = [
+                        {
+                            role: 'system',
+                            content: `${systemPrompt}\n\n【子代理】你是主代理委派的子代理，只负责完成下面的子任务并返回结果。不要向用户提问；信息不足时基于已有上下文做出最合理处理并在结果中说明假设。完成后直接给出简洁、可执行的结论与关键数据，不要复述整个工具过程。`
+                        },
+                        {
+                            role: 'user',
+                            content: request.context?.trim()
+                                ? `${request.prompt}\n\n【上下文】\n${request.context.trim()}`
+                                : request.prompt
+                        }
+                    ]
+                    const maxRounds = Math.max(1, Math.min(200, Number(request.maxRounds) || profile.maxToolRounds || 48))
+                    let toolCalls = 0
+                    try {
+                        for (let round = 1; ; round++) {
+                            if (controller.signal.aborted) {
+                                return { ok: false, text: '', error: '子代理已取消', rounds: round - 1, toolCalls }
+                            }
+                            if (round > maxRounds) {
+                                return {
+                                    ok: false,
+                                    text: '',
+                                    error: `子代理达到工具轮次上限（${maxRounds}）`,
+                                    rounds: maxRounds,
+                                    toolCalls
+                                }
+                            }
+                            const result = await chatCompletionStream(apiKey, messages, {
+                                tools,
+                                reasoningEffort:
+                                    profile.reasoningEffort === 'off' ? undefined : profile.reasoningEffort,
+                                baseUrl: profile.baseUrl.trim() || undefined,
+                                model: profile.model.trim() || undefined,
+                                direct: profile.directRequest,
+                                maxOutputTokens: profile.maxOutputTokens,
+                                headers: profile.headers,
+                                signal: controller.signal
+                            })
+                            if (result.toolCalls && result.toolCalls.length > 0) {
+                                messages.push({
+                                    role: 'assistant',
+                                    content: result.content || '',
+                                    tool_calls: result.toolCalls.map((call) => ({
+                                        id: call.id,
+                                        type: 'function' as const,
+                                        function: { name: call.name, arguments: call.arguments }
+                                    }))
+                                })
+                                for (const call of result.toolCalls) {
+                                    if (controller.signal.aborted) {
+                                        return {
+                                            ok: false,
+                                            text: '',
+                                            error: '子代理已取消',
+                                            rounds: round,
+                                            toolCalls
+                                        }
+                                    }
+                                    toolCalls += 1
+                                    let args: Record<string, unknown> = {}
+                                    try {
+                                        args = call.arguments ? (JSON.parse(call.arguments) as Record<string, unknown>) : {}
+                                    } catch {
+                                        args = {}
+                                    }
+                                    const output = await executeAgentTool(toolCtx, call.name, args)
+                                    messages.push({ role: 'tool', tool_call_id: call.id, content: output.text })
+                                }
+                                continue
+                            }
+                            return { ok: true, text: (result.content || '').trim(), rounds: round, toolCalls }
+                        }
+                    } catch (e) {
+                        return {
+                            ok: false,
+                            text: '',
+                            error: e instanceof Error ? e.message : '子代理请求失败',
+                            toolCalls
+                        }
+                    }
+                }
+
+                const toolCtx = {} as AgentToolContext
+                Object.assign(toolCtx, {
+                    role,
+                    locks,
+                    userId,
+                    taskId,
+                    requestApproval: (req: Omit<ApprovalRequest, 'id' | 'createdAt'>) => requestApproval(taskId, req),
+                    askUser: (req: AskUserRequest) => askUser(taskId, req),
+                    askTable: (req: AskTableRequest) => askTable(taskId, req),
+                    persistConsent: requestPersistConsent,
+                    runSubagent: async (request: SubagentRequest) => {
+                        const record = {
+                            id: newId(),
+                            name: request.name || request.prompt.slice(0, 28),
+                            status: 'running'
+                        }
+                        subagentsRef.current[taskId] = [...(subagentsRef.current[taskId] ?? []), record]
+                        patchCurrent((current) => ({
+                            ...current,
+                            activities: appendActivity(current.activities, {
+                                kind: 'status',
+                                text: `子代理启动：${record.name}`
+                            }),
+                            updatedAt: Date.now()
+                        }))
+                        const result = await runSubagentTool(request)
+                        subagentsRef.current[taskId] = (subagentsRef.current[taskId] ?? []).map((item) =>
+                            item.id === record.id
+                                ? { ...item, status: result.ok ? 'done' : 'error' }
+                                : item
+                        )
+                        patchCurrent((current) => ({
+                            ...current,
+                            activities: appendActivity(current.activities, {
+                                kind: 'status',
+                                text: `子代理${result.ok ? '完成' : '失败'}：${record.name}`
+                            }),
+                            updatedAt: Date.now()
+                        }))
+                        return result
+                    },
+                    listSubagents: () => (subagentsRef.current[taskId] ?? []).map((item) => ({ ...item }))
+                })
+
                 await runAgent({
                     apiKey: ai.apiKey.trim(),
                     baseUrl: ai.baseUrl.trim() || undefined,
                     model: ai.model.trim() || undefined,
-                    direct: ai.direct,
-                    reasoningEffort: ai.reasoningEffort,
-                    systemPrompt: buildAgentSystemPrompt(role, prompts),
+                    direct: ai.directRequest,
+                    reasoningEffort: ai.reasoningEffort === 'off' ? undefined : ai.reasoningEffort,
+                    systemPrompt,
                     task,
-                    tools: [
-                        ...BUFF_TOOLS,
-                        ...SUBSTAT_TOOLS,
-                        ...PROJECT_TOOLS,
-                        ...ENTITY_INFO_TOOLS,
-                        ...INTERACTION_TOOLS
-                    ],
-                    executeTool: (name, args) => {
-                        if (name === 'ask_user' || name === 'ask_table') {
-                            return executeInteractionTool(
-                                {
-                                    askUser: (req) => askUser(taskId, req),
-                                    askTable: (req) => askTable(taskId, req)
-                                },
-                                name,
-                                args
-                            )
-                        }
-                        if (ENTITY_INFO_TOOL_NAMES.has(name)) {
-                            return executeEntityInfoTool(
-                                { role, locks, requestApproval: (req) => requestApproval(taskId, req) },
-                                name,
-                                args
-                            )
-                        }
-                        if (SUBSTAT_TOOL_NAMES.has(name)) {
-                            return executeSubstatTool(
-                                { role, locks, requestApproval: (req) => requestApproval(taskId, req) },
-                                name,
-                                args
-                            )
-                        }
-                        if (PROJECT_TOOL_NAMES.has(name)) {
-                            return executeProjectTool(
-                                { role, userId, requestApproval: (req) => requestApproval(taskId, req) },
-                                name,
-                                args
-                            )
-                        }
-                        return executeBuffTool(
-                            { role, locks, requestApproval: (req) => requestApproval(taskId, req) },
-                            name,
-                            args
-                        )
-                    },
+                    tools: AGENT_TOOLS,
+                    executeTool: (name, args) => executeAgentTool(toolCtx, name, args),
+                    maxRounds: ai.maxToolRounds,
+                    maxOutputTokens: ai.maxOutputTokens,
+                    headers: ai.headers,
                     onActivity: (activity) =>
                         patchCurrent((t) => ({
                             ...t,
@@ -793,7 +942,7 @@ export default function AgentConsole({ role, locks, userId }: Props) {
         // 只看「当前打开的会话跑没跑」：别的会话在跑不该挡住这里
         if (!text || (activeId !== null && runningIds.includes(activeId))) return
         if (!ai.apiKey.trim()) {
-            wkToast('请先在「端点」里填 API Key', 'error')
+            wkToast('请先在「配置文件」里填写 API Key', 'error')
             setShowConfig(true)
             return
         }
@@ -843,6 +992,85 @@ export default function AgentConsole({ role, locks, userId }: Props) {
     const usedTokens = active ? estimateMessagesTokens(active.messages) : 0
     const usedPct = Math.min(100, Math.round((usedTokens / CONTEXT_BUDGET) * 100))
 
+    const toggleAutoApprove = () => {
+        const next = !autoApprove
+        if (
+            next &&
+            !window.confirm(
+                '开启自动批准后，AI 的写操作直接通过，不再逐条弹审批。提问仍会等你回答。审批卡仍会记录在流程里。确定开启吗？'
+            )
+        ) {
+            return
+        }
+        setAutoApprove(next)
+        try {
+            window.localStorage.setItem('wuwa-afyg:agent-auto-approve', next ? '1' : '0')
+        } catch {}
+        wkToast(next ? '已开启自动批准' : '已关闭自动批准', next ? 'info' : 'success')
+    }
+
+    const toggleAutoAnswer = () => {
+        const next = !autoAnswer
+        if (next && !window.confirm('开启自动应答后，AI 的询问与审批都自动通过，不再弹卡。确定开启吗？')) return
+        setAutoAnswer(next)
+        try {
+            window.localStorage.setItem('wuwa-afyg:agent-auto-answer', next ? '1' : '0')
+        } catch {}
+        wkToast(next ? '已开启自动应答' : '已关闭自动应答', next ? 'info' : 'success')
+    }
+
+    const toolButtons = (
+        <>
+            <button
+                type="button"
+                onClick={() => void compressHistory()}
+                disabled={compressing || !active || active.messages.length < 4}
+                className="agent-btn agent-btn-xs agent-topbtn"
+                title={'上下文约 ' + formatTokens(usedTokens) + ' / ' + formatTokens(CONTEXT_BUDGET) + ' tokens；压缩后只保留要点'}
+            >
+                <Icon
+                    icon={compressing ? 'mdi:loading' : 'mdi:archive-arrow-down-outline'}
+                    className={'size-3.5 ' + (compressing ? 'animate-spin' : '')}
+                />
+                <span className="agent-btn-label">压缩 {usedPct}%</span>
+            </button>
+            <button
+                type="button"
+                onClick={toggleAutoApprove}
+                className={`agent-btn agent-btn-xs agent-topbtn ${autoApprove ? 'agent-btn-danger' : ''}`}
+                title={autoApprove ? '自动批准已开启' : '写操作逐条审批'}
+            >
+                <Icon icon={autoApprove ? 'mdi:shield-off-outline' : 'mdi:shield-check-outline'} className="size-3.5" />
+                <span className="agent-btn-label">{autoApprove ? '自动批准' : '逐条审批'}</span>
+            </button>
+            <button
+                type="button"
+                onClick={toggleAutoAnswer}
+                className={`agent-btn agent-btn-xs agent-topbtn ${autoAnswer ? 'agent-btn-danger' : ''}`}
+                title={autoAnswer ? '自动应答已开启' : '询问与审批人工应答'}
+            >
+                <Icon icon={autoAnswer ? 'mdi:comment-off-outline' : 'mdi:comment-question-outline'} className="size-3.5" />
+                <span className="agent-btn-label">{autoAnswer ? '自动应答' : '人工应答'}</span>
+            </button>
+            <button type="button" onClick={() => setShowNotes(true)} className="agent-btn agent-btn-xs agent-topbtn" title="查看笔记">
+                <Icon icon="mdi:notebook-outline" className="size-3.5" />
+                <span className="agent-btn-label">笔记</span>
+            </button>
+            <button type="button" onClick={() => setShowScripts(true)} className="agent-btn agent-btn-xs agent-topbtn" title="查看脚本片段">
+                <Icon icon="mdi:code-braces" className="size-3.5" />
+                <span className="agent-btn-label">脚本</span>
+            </button>
+            <button type="button" onClick={() => setShowSkills(true)} className="agent-btn agent-btn-xs agent-topbtn" title="管理技能">
+                <Icon icon="mdi:book-open-page-variant-outline" className="size-3.5" />
+                <span className="agent-btn-label">技能</span>
+            </button>
+            <button type="button" onClick={() => setShowConfig(true)} className="agent-btn agent-btn-xs agent-topbtn" title="AI 配置文件">
+                <Icon icon="mdi:cog-outline" className="size-3.5" />
+                <span className="agent-btn-label">{ai.label || ai.model || '配置'}</span>
+            </button>
+        </>
+    )
+
     return (
         <div className="agent-shell">
             {/* ── 会话栏 ── */}
@@ -860,6 +1088,7 @@ export default function AgentConsole({ role, locks, userId }: Props) {
                         title="新建任务"
                     >
                         <Icon icon="mdi:plus" className="size-3.5" />
+                        新建
                     </button>
                 </div>
                 <div className="agent-rail-list">
@@ -910,98 +1139,44 @@ export default function AgentConsole({ role, locks, userId }: Props) {
             {/* ── 主区 ── */}
             <section className="agent-main">
                 <div className="agent-topbar">
-                    <span className="min-w-0 flex-1 truncate text-[12px] font-medium">{active?.title ?? '新任务'}</span>
+                    <button
+                        type="button"
+                        onClick={() => setShowTasks(true)}
+                        className="agent-btn agent-btn-xs agent-mobile-only"
+                        title="切换任务"
+                    >
+                        <Icon icon="mdi:format-list-bulleted" className="size-3.5" />
+                        任务
+                    </button>
+                    <span className="agent-topbar-title">{active?.title ?? '新任务'}</span>
                     {active && <span className="agent-chip">{STATUS_LABEL[active.status]}</span>}
                     <span className="agent-chip" title="当前身份">
-                        {role === 'admin' ? 'ADMIN' : 'USER'}
+                        {role === 'admin' ? '管理员' : '用户'}
                     </span>
+                    <span className="agent-topbar-spacer" />
                     <button
-                        onClick={() => void compressHistory()}
-                        disabled={compressing || !active || active.messages.length < 4}
-                        className="agent-btn agent-btn-xs"
-                        title={'当前上下文约 ' + formatTokens(usedTokens) + ' tokens（预算 ' + formatTokens(CONTEXT_BUDGET) + '），压缩后只保留要点'}
+                        type="button"
+                        onClick={() => setShowTools(true)}
+                        className="agent-btn agent-btn-xs agent-mobile-only"
+                        title="工作台工具"
                     >
-                        <Icon
-                            icon={compressing ? 'mdi:loading' : 'mdi:archive-arrow-down-outline'}
-                            className={'size-3.5 ' + (compressing ? 'animate-spin' : '')}
-                        />
-                        压缩 {usedPct}%
+                        <Icon icon="mdi:tune-variant" className="size-3.5" />
+                        工具
                     </button>
-                    <button
-                        onClick={() => {
-                            const next = !autoApprove
-                            if (
-                                next &&
-                                !window.confirm(
-                                    '开启「自动批准」后，AI 的**写操作**直接通过，不再逐条弹审批。\n提问（ask_user）仍会等你回答——想让提问也不阻塞，再开「自动应答」。\n审批卡仍会记录在流程里。确定开启吗？'
-                                )
-                            ) {
-                                return
-                            }
-                            setAutoApprove(next)
-                            try {
-                                window.localStorage.setItem('wuwa-afyg:agent-auto-approve', next ? '1' : '0')
-                            } catch {
-                                /* 忽略 */
-                            }
-                            wkToast(next ? '已开启自动批准：写操作直接通过' : '已关闭自动批准：恢复逐条审批', next ? 'info' : 'success')
-                        }}
-                        className={`agent-btn agent-btn-xs ${autoApprove ? 'agent-btn-danger' : ''}`}
-                        title={
-                            autoApprove
-                                ? '自动批准已开启：写操作直接通过；提问仍需人工回答'
-                                : '自动批准：写操作不再逐条弹审批'
-                        }
-                    >
-                        <Icon icon={autoApprove ? 'mdi:shield-off-outline' : 'mdi:shield-check-outline'} className="size-3.5" />
-                        {autoApprove ? '自动批准' : '逐条审批'}
-                    </button>
-                    <button
-                        onClick={() => {
-                            const next = !autoAnswer
-                            if (
-                                next &&
-                                !window.confirm(
-                                    '开启「自动应答」后，AI 的一切**询问 / 同意**都自动给答复：ask_user 提问不再弹卡，写操作审批也视为「询问同意」自动通过。\n如果只想自动批写操作、提问仍要人答，请只开「自动批准」。确定开启吗？'
-                                )
-                            ) {
-                                return
-                            }
-                            setAutoAnswer(next)
-                            try {
-                                window.localStorage.setItem('wuwa-afyg:agent-auto-answer', next ? '1' : '0')
-                            } catch {
-                                /* 忽略 */
-                            }
-                            wkToast(next ? '已开启自动应答：询问不再阻塞' : '已关闭自动应答：询问恢复人工回复', next ? 'info' : 'success')
-                        }}
-                        className={`agent-btn agent-btn-xs ${autoAnswer ? 'agent-btn-danger' : ''}`}
-                        title={
-                            autoAnswer
-                                ? '自动应答已开启：ask_user 等询问自动回复（点此恢复人工应答）'
-                                : '自动应答：AI 的询问自动回复，不再阻塞'
-                        }
-                    >
-                        <Icon icon={autoAnswer ? 'mdi:comment-off-outline' : 'mdi:comment-question-outline'} className="size-3.5" />
-                        {autoAnswer ? '自动应答（含审批）' : '人工应答'}
-                    </button>
-                    <button onClick={() => setShowConfig(true)} className="agent-btn agent-btn-xs">
-                        <Icon icon="mdi:cog-outline" className="size-3.5" />
-                        {ai.model || '端点'}
-                    </button>
+                    <span className="agent-topbar-tools">{toolButtons}</span>
                     {running ? (
                         pendingApproval ? null : (
-                            <button onClick={stop} className="agent-btn agent-btn-danger !py-1 text-[11px]">
+                            <button onClick={stop} className="agent-btn agent-btn-danger agent-topbtn">
                                 <Icon icon="mdi:stop" className="size-3.5" />
-                                停止
+                                <span className="agent-btn-label">停止</span>
                             </button>
                         )
                     ) : (
                         active &&
                         (active.status === 'interrupted' || active.status === 'error') && (
-                            <button onClick={() => void run(null)} className="agent-btn agent-btn-xs">
+                            <button onClick={() => void run(null)} className="agent-btn agent-btn-xs agent-topbtn">
                                 <Icon icon="mdi:play" className="size-3.5" />
-                                继续
+                                <span className="agent-btn-label">继续</span>
                             </button>
                         )
                     )}
@@ -1010,12 +1185,30 @@ export default function AgentConsole({ role, locks, userId }: Props) {
                 <div className="agent-thread" ref={threadRef}>
                     <div className="agent-thread-inner">
                         {!active && (
-                            <div className="flex flex-col items-center justify-center gap-2 py-24 text-center">
-                                <Icon icon="mdi:robot-outline" className="size-8" style={{ color: 'var(--agent-fg-3)' }} />
-                                <p className="agent-text">说清目标，AI 查数据、给方案；每个写入都等你批准</p>
-                                <p className="agent-muted">
-                                    例：帮我搜一下嘉贝的表 / 帮我做新角色的buff / 帮我调一下景燃的表级词条
-                                </p>
+                            <div className="agent-welcome">
+                                <span className="agent-welcome-dot" aria-hidden="true">
+                                    AI
+                                </span>
+                                <p className="agent-text">说清目标，AI 查数据、给方案；写入等你批准</p>
+                                <div className="agent-welcome-actions">
+                                    {[
+                                        '查一下最近上传的工程',
+                                        '帮我检查某个实体的 Buff 集',
+                                        '为某个角色整理标准词条集'
+                                    ].map((prompt) => (
+                                        <button
+                                            key={prompt}
+                                            type="button"
+                                            className="agent-welcome-card"
+                                            onClick={() => {
+                                                setInput(prompt)
+                                                inputRef.current?.focus()
+                                            }}
+                                        >
+                                            {prompt}
+                                        </button>
+                                    ))}
+                                </div>
                             </div>
                         )}
 
@@ -1117,15 +1310,80 @@ export default function AgentConsole({ role, locks, userId }: Props) {
                 </div>
             </section>
 
+            {showTools && (
+                <WkDialog
+                    open
+                    onClose={() => setShowTools(false)}
+                    title="工作台"
+                    width={420}
+                    footer={
+                        <WkButton size="sm" variant="quiet" onClick={() => setShowTools(false)}>
+                            关闭
+                        </WkButton>
+                    }
+                >
+                    <div className="agent-tools-dialog">{toolButtons}</div>
+                </WkDialog>
+            )}
             {showConfig && (
                 <ConfigModal
-                    ai={ai}
-                    setAi={setAi}
+                    config={aiConfig}
+                    setConfig={setAiConfig}
                     prompts={prompts}
                     setPrompts={setPrompts}
                     onClose={() => setShowConfig(false)}
                 />
             )}
+            {showNotes && <NotesModal taskId={activeId ?? ''} onClose={() => setShowNotes(false)} />}
+            {showScripts && <ScriptsModal taskId={activeId ?? ''} onClose={() => setShowScripts(false)} />}
+            {showSkills && <SkillsModal onClose={() => setShowSkills(false)} />}
+            {showTasks && (
+                <TasksModal
+                    tasks={tasks}
+                    activeId={activeId}
+                    runningIds={runningIds}
+                    onSelect={(id) => {
+                        setActiveId(id)
+                        setShowTasks(false)
+                    }}
+                    onCreate={() => {
+                        setInput('')
+                        createTask()
+                        setShowTasks(false)
+                        inputRef.current?.focus()
+                    }}
+                    onDelete={async (id) => {
+                        if (!window.confirm('删除这条本地任务记录？（不影响数据库）')) return
+                        await deleteTask(id).catch(() => {})
+                        const next = tasksRef.current.filter((item) => item.id !== id)
+                        tasksRef.current = next
+                        setTasks(next)
+                        if (activeId === id) setActiveId(null)
+                    }}
+                    onClose={() => setShowTasks(false)}
+                />
+            )}
+            <WkConfirm
+                open={!!consent}
+                onClose={() => {
+                    if (consent) consent.resolve(false)
+                    setConsent(null)
+                }}
+                title="允许写入持久化数据？"
+                description={
+                    consent
+                        ? `${consent.detail}。数据保存在本机浏览器，后续对话仍可读取。`
+                        : undefined
+                }
+                confirmLabel="允许"
+                tone="primary"
+                onConfirm={() => {
+                    if (!consent) return
+                    grantPersistConsent(consent.kind)
+                    consent.resolve(true)
+                    setConsent(null)
+                }}
+            />
         </div>
     )
 }
@@ -1457,126 +1715,728 @@ function ApprovalActions({
 }
 
 function ConfigModal({
-    ai,
-    setAi,
+    config,
+    setConfig,
     prompts,
     setPrompts,
     onClose
 }: {
-    ai: AiConfig
-    setAi: React.Dispatch<React.SetStateAction<AiConfig>>
+    config: AiConfig
+    setConfig: React.Dispatch<React.SetStateAction<AiConfig>>
     prompts: PromptSettings
     setPrompts: React.Dispatch<React.SetStateAction<PromptSettings>>
     onClose: () => void
 }) {
-    const [advanced, setAdvanced] = useState(false)
-    async function save() {
-        const next = await saveAiConfig({ ...ai })
-        setAi({ ...next })
+    const [editing, setEditing] = useState<AiProfile | null>(null)
+    const [draft, setDraft] = useState<AiProfile | null>(null)
+    const [headersText, setHeadersText] = useState('')
+    const [modelsText, setModelsText] = useState('')
+    const [busy, setBusy] = useState(false)
+    const fileRef = useRef<HTMLInputElement>(null)
+
+    const startEdit = (profile: AiProfile | null) => {
+        const next = profile ? { ...profile, headers: { ...profile.headers }, models: [...profile.models] } : createBlankAiProfile()
+        setEditing(profile)
+        setDraft(next)
+        setHeadersText(Object.entries(next.headers ?? {}).map(([key, value]) => `${key}: ${value}`).join('\n'))
+        setModelsText(next.models.join('\n'))
+    }
+
+    const close = () => {
         savePromptSettings(prompts)
         onClose()
-        wkToast('配置已保存', 'success')
     }
+
+    const saveProfile = async () => {
+        if (!draft || !draft.label.trim()) {
+            wkToast('请填写配置名称', 'error')
+            return
+        }
+        if (!draft.baseUrl.trim()) {
+            wkToast('请填写服务地址', 'error')
+            return
+        }
+        const headers: Record<string, string> = {}
+        for (const line of headersText.split('\n')) {
+            const index = line.indexOf(':')
+            if (index <= 0) continue
+            const key = line.slice(0, index).trim()
+            const value = line.slice(index + 1).trim()
+            if (key) headers[key] = value
+        }
+        const models = modelsText.split(/[\n,]/).map((item) => item.trim()).filter(Boolean)
+        const model = draft.model.trim() || models[0] || ''
+        setBusy(true)
+        try {
+            const next = await saveAiProfile({
+                ...draft,
+                baseUrl: draft.baseUrl.trim(),
+                model,
+                models: models.length > 0 ? models : model ? [model] : [],
+                headers,
+                contextWindow: Number(draft.contextWindow) || 256000,
+                maxOutputTokens: Number(draft.maxOutputTokens) || 65536,
+                maxToolRounds: Number(draft.maxToolRounds) || 48
+            })
+            setConfig(next)
+            setEditing(null)
+            setDraft(null)
+            wkToast('配置已保存', 'ok')
+        } finally {
+            setBusy(false)
+        }
+    }
+
+    const removeProfile = async (profile: AiProfile) => {
+        if (config.profiles.length <= 1) {
+            wkToast('至少保留一个配置', 'error')
+            return
+        }
+        if (!window.confirm(`删除配置「${profile.label}」？`)) return
+        const next = await deleteAiProfile(profile.id)
+        setConfig(next)
+        if (editing?.id === profile.id) setEditing(null)
+    }
+
+    const exportConfig = () => {
+        const blob = new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' })
+        const url = URL.createObjectURL(blob)
+        const link = document.createElement('a')
+        link.href = url
+        link.download = 'wuwa-agent-config.json'
+        link.click()
+        URL.revokeObjectURL(url)
+        wkToast('已导出配置', 'ok')
+    }
+
+    const importConfig = async (file: File) => {
+        try {
+            const parsed = JSON.parse(await file.text()) as unknown
+            const next = normalizeAiConfig(parsed)
+            const saved = await Promise.all(next.profiles.map((profile) => saveAiProfile(profile)))
+            const latest = saved[saved.length - 1] ?? next
+            setConfig(latest)
+            wkToast(`已导入 ${next.profiles.length} 个配置`, 'ok')
+        } catch (e) {
+            wkToast(e instanceof Error ? e.message : '导入失败', 'error')
+        }
+    }
+
     return (
-        <div className="agent-modal-mask" onClick={onClose}>
-            <div className="agent-modal" onClick={(e) => e.stopPropagation()}>
-                <div className="agent-topbar">
-                    <Icon icon="mdi:cog-outline" className="size-4" />
-                    <span className="flex-1 text-[12px] font-semibold">AI 端点</span>
-                    <button onClick={onClose} className="agent-btn agent-btn-xs agent-btn-quiet">
-                        <Icon icon="mdi:close" className="size-4" />
-                    </button>
-                </div>
-                <div className="agent-modal-body">
-                    <label className="agent-field">
-                        AI 服务地址
-                        <input
-                            value={ai.baseUrl}
-                            onChange={(e) => setAi((c) => ({ ...c, baseUrl: e.target.value }))}
+        <WkDialog
+            open
+            onClose={close}
+            title="AI 配置文件"
+            width={820}
+            footer={
+                <>
+                    <input
+                        ref={fileRef}
+                        type="file"
+                        accept="application/json,.json"
+                        style={{ display: 'none' }}
+                        onChange={(event) => {
+                            const file = event.target.files?.[0]
+                            if (file) void importConfig(file)
+                            event.target.value = ''
+                        }}
+                    />
+                    <WkButton size="sm" variant="quiet" onClick={() => fileRef.current?.click()}>
+                        导入
+                    </WkButton>
+                    <WkButton size="sm" variant="quiet" onClick={exportConfig}>
+                        导出
+                    </WkButton>
+                    <span className="wk-spacer" />
+                    <WkButton size="sm" variant="quiet" onClick={close}>
+                        关闭
+                    </WkButton>
+                </>
+            }
+        >
+            {draft ? (
+                <div className="agent-config-form">
+                    <div className="agent-config-head">
+                        <WkButton size="sm" variant="quiet" onClick={() => setEditing(null)}>
+                            <Icon icon="mdi:chevron-left" className="size-4" />
+                            配置列表
+                        </WkButton>
+                        <span className="agent-config-title">{editing ? '编辑配置' : '新建配置'}</span>
+                    </div>
+                    <WkField label="配置名称">
+                        <WkInput
+                            value={draft.label}
+                            onChange={(event) => setDraft({ ...draft, label: event.target.value })}
+                            placeholder="例如：DeepSeek / 本地 Ollama"
+                        />
+                    </WkField>
+                    <WkField label="服务地址">
+                        <WkInput
+                            value={draft.baseUrl}
+                            onChange={(event) => setDraft({ ...draft, baseUrl: event.target.value })}
                             placeholder="https://api.deepseek.com"
                         />
-                    </label>
-                    <label className="agent-field">
-                        模型名
-                        <input
-                            value={ai.model}
-                            onChange={(e) => setAi((c) => ({ ...c, model: e.target.value }))}
-                            placeholder="deepseek-chat"
-                        />
-                    </label>
-                    <label className="agent-field">
-                        API Key
-                        <input
+                    </WkField>
+                    <WkField label="API Key">
+                        <WkInput
                             type="password"
-                            value={ai.apiKey}
-                            onChange={(e) => setAi((c) => ({ ...c, apiKey: e.target.value }))}
+                            value={draft.apiKey}
+                            onChange={(event) => setDraft({ ...draft, apiKey: event.target.value })}
                             placeholder="sk-..."
+                            autoComplete="off"
                         />
-                    </label>
-                    <div className="agent-field">
-                        思考强度
-                        <div className="flex items-center gap-1">
-                            {(['off', 'low', 'medium', 'high'] as const).map((level) => (
-                                <button
-                                    key={level}
-                                    onClick={() => setAi((c) => ({ ...c, reasoningEffort: level }))}
-                                    className={`agent-btn agent-btn-xs ${
-                                        ai.reasoningEffort === level ? 'agent-btn-primary' : ''
-                                    }`}
-                                >
-                                    {level === 'off' ? '不传' : level === 'low' ? '低' : level === 'medium' ? '中' : '高'}
-                                </button>
-                            ))}
-                        </div>
+                    </WkField>
+                    <div className="agent-config-grid">
+                        <WkField label="当前模型">
+                            <WkInput
+                                value={draft.model}
+                                onChange={(event) => setDraft({ ...draft, model: event.target.value })}
+                                placeholder="deepseek-v4-flash"
+                            />
+                        </WkField>
+                        <WkField label="思考强度">
+                            <WkSegmented
+                                value={draft.reasoningEffort}
+                                onChange={(value) => setDraft({ ...draft, reasoningEffort: value as AiProfile['reasoningEffort'] })}
+                                ariaLabel="思考强度"
+                                options={[
+                                    { value: 'off', label: '不传' },
+                                    { value: 'low', label: '低' },
+                                    { value: 'medium', label: '中' },
+                                    { value: 'high', label: '高' }
+                                ]}
+                            />
+                        </WkField>
                     </div>
-                    <div className="flex items-center justify-between">
-                        <span className="agent-muted">浏览器直连（不经站点代理）</span>
-                        <button
-                            onClick={() => setAi((c) => ({ ...c, direct: !c.direct }))}
-                            className={`agent-btn text-[11px] ${ai.direct ? 'agent-btn-primary' : ''}`}
-                        >
-                            <Icon icon={ai.direct ? 'mdi:check-circle' : 'mdi:circle-outline'} className="size-3.5" />
-                            {ai.direct ? '直连' : '经代理'}
-                        </button>
-                    </div>
-                    <button onClick={() => setAdvanced((v) => !v)} className="agent-btn agent-btn-xs self-start">
-                        <Icon icon={advanced ? 'mdi:chevron-down' : 'mdi:chevron-right'} className="size-3.5" />
-                        高级：补充说明（命名规则与黑话已内置）
-                    </button>
-                    {advanced && (
-                        <>
-                            <label className="agent-field">
-                                补充说明（追加到系统提示末尾，项目约定优先）
-                                <textarea
-                                    value={prompts.extra}
-                                    onChange={(e) => setPrompts((c) => ({ ...c, extra: e.target.value }))}
-                                    rows={4}
-                                    placeholder="例：武器按精炼 1-5 阶各拆一条；层数一律填增量"
-                                    style={{
-                                        border: '1px solid var(--agent-border)',
-                                        background: 'var(--agent-bg)',
-                                        borderRadius: 8,
-                                        padding: '0.375rem 0.5rem',
-                                        color: 'var(--agent-fg)',
-                                        outline: 'none',
-                                        resize: 'vertical'
-                                    }}
-                                />
-                            </label>
-                        </>
+                    {modelsText
+                        .split(/[\n,]/)
+                        .map((item) => item.trim())
+                        .filter(Boolean).length > 0 && (
+                        <WkField label="从模型列表选择">
+                            <WkDropdown
+                                value={draft.model}
+                                onChange={(value) => setDraft({ ...draft, model: value })}
+                                ariaLabel="选择模型"
+                                options={modelsText
+                                    .split(/[\n,]/)
+                                    .map((item) => item.trim())
+                                    .filter(Boolean)
+                                    .map((name) => ({ value: name, label: name }))}
+                            />
+                        </WkField>
                     )}
-                    <p className="agent-muted">配置只存本机浏览器，与其他 AI 入口共用同一份。</p>
+                    <WkField label="模型列表" hint="每行一个，或在当前模型框里直接填写；用于快速切换">
+                        <WkTextarea
+                            value={modelsText}
+                            onChange={(event) => setModelsText(event.target.value)}
+                            rows={3}
+                            placeholder={'deepseek-v4-flash\ndeepseek-chat'}
+                        />
+                    </WkField>
+                    <div className="agent-config-grid">
+                        <WkField label="上下文窗口">
+                            <WkInput
+                                type="number"
+                                value={draft.contextWindow}
+                                onChange={(event) => setDraft({ ...draft, contextWindow: Number(event.target.value) || 0 })}
+                            />
+                        </WkField>
+                        <WkField label="最大输出">
+                            <WkInput
+                                type="number"
+                                value={draft.maxOutputTokens}
+                                onChange={(event) => setDraft({ ...draft, maxOutputTokens: Number(event.target.value) || 0 })}
+                            />
+                        </WkField>
+                        <WkField label="工具轮次">
+                            <WkInput
+                                type="number"
+                                value={draft.maxToolRounds}
+                                onChange={(event) => setDraft({ ...draft, maxToolRounds: Number(event.target.value) || 0 })}
+                            />
+                        </WkField>
+                    </div>
+                    <WkField label="自定义请求头" hint="每行 Key: Value；Authorization 由 API Key 自动填写">
+                        <WkTextarea
+                            value={headersText}
+                            onChange={(event) => setHeadersText(event.target.value)}
+                            rows={3}
+                            placeholder={'HTTP-Referer: https://example.com\nX-Title: 椰果工坊'}
+                        />
+                    </WkField>
+                    <div className="agent-config-row">
+                        <span>浏览器直连（不经站点代理）</span>
+                        <WkSwitch
+                            checked={draft.directRequest}
+                            onChange={(next) => setDraft({ ...draft, directRequest: next })}
+                            label="浏览器直连"
+                        />
+                    </div>
+                    <div className="agent-config-actions">
+                        <WkButton size="sm" variant="quiet" onClick={() => setEditing(null)} disabled={busy}>
+                            取消
+                        </WkButton>
+                        <WkButton size="sm" variant="primary" onClick={() => void saveProfile()} disabled={busy}>
+                            {busy ? '保存中…' : '保存配置'}
+                        </WkButton>
+                    </div>
                 </div>
-                <div className="agent-approval-foot justify-end">
-                    <button onClick={onClose} className="agent-btn">
-                        取消
-                    </button>
-                    <button onClick={() => void save()} className="agent-btn agent-btn-primary">
-                        <Icon icon="mdi:content-save-outline" className="size-4" />
-                        保存
-                    </button>
-                </div>
+            ) : (
+                <>
+                    <div className="agent-config-list">
+                        {config.profiles.map((profile) => {
+                            const active = profile.id === config.activeProfileId
+                            return (
+                                <div key={profile.id} className="agent-config-card" data-active={active}>
+                                    <div className="agent-config-card-main">
+                                        <div className="agent-config-card-title">
+                                            {profile.label}
+                                            {active && <span className="agent-chip">当前</span>}
+                                        </div>
+                                        <div className="agent-muted">
+                                            {profile.baseUrl || '未填写服务地址'} · {profile.model || '未选择模型'}
+                                        </div>
+                                    </div>
+                                    <div className="agent-config-card-actions">
+                                        {!active && (
+                                            <WkButton
+                                                size="sm"
+                                                variant="quiet"
+                                                onClick={async () => setConfig(await setActiveAiProfile(profile.id))}
+                                            >
+                                                设为当前
+                                            </WkButton>
+                                        )}
+                                        <WkButton size="sm" variant="quiet" onClick={() => startEdit(profile)}>
+                                            编辑
+                                        </WkButton>
+                                        <WkButton size="sm" variant="quiet" onClick={() => void removeProfile(profile)}>
+                                            删除
+                                        </WkButton>
+                                    </div>
+                                </div>
+                            )
+                        })}
+                    </div>
+                    <WkButton
+                        size="sm"
+                        variant="outline"
+                        leading={<Icon icon="mdi:plus" className="size-4" />}
+                        onClick={() => startEdit(null)}
+                    >
+                        新建配置
+                    </WkButton>
+                    <WkField label="补充说明" hint="追加到系统提示末尾，项目约定优先">
+                        <WkTextarea
+                            value={prompts.extra}
+                            onChange={(event) => setPrompts({ ...prompts, extra: event.target.value })}
+                            rows={4}
+                            placeholder="例：武器按精炼 1-5 阶各拆一条；层数一律填增量"
+                        />
+                    </WkField>
+                    <p className="agent-muted">配置只保存在本机浏览器，与其他 AI 入口共用同一份。</p>
+                </>
+            )}
+        </WkDialog>
+    )
+}
+
+function NotesModal({ taskId, onClose }: { taskId: string; onClose: () => void }) {
+    const [scope, setScope] = useState<'temp' | 'persist'>('temp')
+    const [search, setSearch] = useState('')
+    const [snap, setSnap] = useState<{ temp: Record<string, { key: string; value: unknown; updatedAt: number }>; persist: Record<string, { key: string; value: unknown; updatedAt: number }> }>({ temp: {}, persist: {} })
+
+    useEffect(() => {
+        let alive = true
+        void loadNotes().then(() => {
+            if (alive) setSnap(snapshotNotes(taskId))
+        })
+        return () => {
+            alive = false
+        }
+    }, [taskId])
+
+    const entries = Object.values(snap[scope]).filter((entry) => {
+        const keyword = search.trim().toLowerCase()
+        if (!keyword) return true
+        return entry.key.toLowerCase().includes(keyword) || JSON.stringify(entry.value).toLowerCase().includes(keyword)
+    }).sort((a, b) => a.key.localeCompare(b.key))
+
+    return (
+        <WkDialog open onClose={onClose} title="笔记" width={720} footer={<WkButton size="sm" variant="quiet" onClick={onClose}>关闭</WkButton>}>
+            <div className="agent-workspace-toolbar">
+                <WkSegmented
+                    value={scope}
+                    onChange={setScope}
+                    ariaLabel="笔记范围"
+                    options={[
+                        { value: 'temp', label: `临时 ${Object.keys(snap.temp).length}` },
+                        { value: 'persist', label: `持久 ${Object.keys(snap.persist).length}` }
+                    ]}
+                />
+                <WkInput value={search} onChange={(event) => setSearch(event.target.value)} placeholder="搜索键或值" aria-label="搜索笔记" />
             </div>
-        </div>
+            {entries.length === 0 ? (
+                <p className="agent-muted">还没有{scope === 'temp' ? '临时' : '持久化'}笔记。让 AI 用 note 工具写入，或先保存一条测试笔记。</p>
+            ) : (
+                <div className="agent-snapshot-list">
+                    {entries.map((entry) => (
+                        <article key={entry.key} className="agent-snapshot-card">
+                            <div className="agent-snapshot-head">
+                                <strong>{entry.key}</strong>
+                                <span className="agent-muted">{new Date(entry.updatedAt).toLocaleString('zh-CN')}</span>
+                            </div>
+                            <pre className="agent-pre">{JSON.stringify(entry.value, null, 2)}</pre>
+                        </article>
+                    ))}
+                </div>
+            )}
+        </WkDialog>
+    )
+}
+
+function ScriptsModal({ taskId, onClose }: { taskId: string; onClose: () => void }) {
+    const [scope, setScope] = useState<'temp' | 'persist'>('temp')
+    const [search, setSearch] = useState('')
+    const [snap, setSnap] = useState<{ temp: Record<string, { name: string; code: string; updatedAt: number }>; persist: Record<string, { name: string; code: string; updatedAt: number }> }>({ temp: {}, persist: {} })
+
+    useEffect(() => {
+        let alive = true
+        void loadScripts().then(() => {
+            if (alive) setSnap(snapshotScripts(taskId))
+        })
+        return () => {
+            alive = false
+        }
+    }, [taskId])
+
+    const entries = Object.values(snap[scope]).filter((entry) => {
+        const keyword = search.trim().toLowerCase()
+        if (!keyword) return true
+        return entry.name.toLowerCase().includes(keyword) || entry.code.toLowerCase().includes(keyword)
+    }).sort((a, b) => a.name.localeCompare(b.name))
+
+    return (
+        <WkDialog open onClose={onClose} title="脚本片段" width={720} footer={<WkButton size="sm" variant="quiet" onClick={onClose}>关闭</WkButton>}>
+            <div className="agent-workspace-toolbar">
+                <WkSegmented
+                    value={scope}
+                    onChange={setScope}
+                    ariaLabel="脚本范围"
+                    options={[
+                        { value: 'temp', label: `临时 ${Object.keys(snap.temp).length}` },
+                        { value: 'persist', label: `持久 ${Object.keys(snap.persist).length}` }
+                    ]}
+                />
+                <WkInput value={search} onChange={(event) => setSearch(event.target.value)} placeholder="搜索名称或代码" aria-label="搜索脚本" />
+            </div>
+            {entries.length === 0 ? (
+                <p className="agent-muted">还没有{scope === 'temp' ? '临时' : '持久化'}脚本片段。让 AI 用 script(action=&quot;save&quot;) 保存后即可在这里看到。</p>
+            ) : (
+                <div className="agent-snapshot-list">
+                    {entries.map((entry) => (
+                        <article key={entry.name} className="agent-snapshot-card">
+                            <div className="agent-snapshot-head">
+                                <strong>{entry.name}</strong>
+                                <span className="agent-muted">{entry.code.length} 字符 · {new Date(entry.updatedAt).toLocaleString('zh-CN')}</span>
+                            </div>
+                            <pre className="agent-pre">{entry.code}</pre>
+                        </article>
+                    ))}
+                </div>
+            )}
+        </WkDialog>
+    )
+}
+
+function SkillsModal({ onClose }: { onClose: () => void }) {
+    const [skills, setSkills] = useState<AgentSkill[]>([])
+    const [editing, setEditing] = useState<AgentSkill | null>(null)
+    const [isNew, setIsNew] = useState(false)
+    const [busy, setBusy] = useState(false)
+    const [draft, setDraft] = useState({ name: '', description: '', body: '', mode: 'active' as 'active' | 'passive', enabled: true })
+    const fileRef = useRef<HTMLInputElement>(null)
+
+    const reload = async () => {
+        await loadSkills()
+        setSkills(getSkills().map((skill) => ({ ...skill })))
+    }
+
+    useEffect(() => {
+        let alive = true
+        void loadSkills().then(() => {
+            if (alive) setSkills(getSkills().map((skill) => ({ ...skill })))
+        })
+        return () => {
+            alive = false
+        }
+    }, [])
+
+    const startEdit = (skill: AgentSkill | null) => {
+        setIsNew(!skill)
+        setEditing(skill)
+        setDraft(
+            skill
+                ? { name: skill.name, description: skill.description, body: skill.body, mode: skill.mode, enabled: skill.enabled }
+                : { name: '', description: '', body: '', mode: 'active', enabled: true }
+        )
+    }
+
+    const save = async () => {
+        if (!draft.name.trim() || !draft.body.trim()) {
+            wkToast('名称与正文都不能为空', 'error')
+            return
+        }
+        setBusy(true)
+        try {
+            if (editing) {
+                const ok = await updateSkill(editing.id, {
+                    name: draft.name,
+                    description: draft.description,
+                    body: draft.body,
+                    mode: draft.mode,
+                    enabled: draft.enabled
+                })
+                if (!ok) {
+                    wkToast(editing.builtin ? '内置技能不可改名' : '技能名已存在', 'error')
+                    return
+                }
+            } else {
+                const created = await addSkill(draft)
+                if (!created) {
+                    wkToast('技能名已存在或为空', 'error')
+                    return
+                }
+            }
+            await reload()
+            setEditing(null)
+            wkToast('技能已保存', 'ok')
+        } finally {
+            setBusy(false)
+        }
+    }
+
+    const exportSkills = () => {
+        const blob = new Blob([JSON.stringify({ kind: 'wuwa-afyg-skills', skills }, null, 2)], { type: 'application/json' })
+        const url = URL.createObjectURL(blob)
+        const link = document.createElement('a')
+        link.href = url
+        link.download = 'wuwa-agent-skills.json'
+        link.click()
+        URL.revokeObjectURL(url)
+    }
+
+    const importSkills = async (file: File) => {
+        try {
+            const parsed = JSON.parse(await file.text()) as { skills?: AgentSkill[] } | AgentSkill[]
+            const list = Array.isArray(parsed) ? parsed : (parsed.skills ?? [])
+            if (!Array.isArray(list)) throw new Error('文件格式不正确')
+            await replaceSkills([...getSkills(), ...list])
+            await reload()
+            wkToast(`已导入 ${list.length} 个技能`, 'ok')
+        } catch (e) {
+            wkToast(e instanceof Error ? e.message : '导入失败', 'error')
+        }
+    }
+
+    return (
+        <WkDialog
+            open
+            onClose={onClose}
+            title={editing || isNew ? (isNew ? '新建技能' : '编辑技能') : '技能'}
+            width={760}
+            footer={
+                editing || isNew ? (
+                    <>
+                        <WkButton size="sm" variant="quiet" onClick={() => { setEditing(null); setIsNew(false) }}>
+                            取消
+                        </WkButton>
+                        <WkButton size="sm" variant="primary" onClick={() => void save()} disabled={busy}>
+                            {busy ? '保存中…' : '保存技能'}
+                        </WkButton>
+                    </>
+                ) : (
+                    <>
+                        <input
+                            ref={fileRef}
+                            type="file"
+                            accept="application/json,.json"
+                            style={{ display: 'none' }}
+                            onChange={(event) => {
+                                const file = event.target.files?.[0]
+                                if (file) void importSkills(file)
+                                event.target.value = ''
+                            }}
+                        />
+                        <WkButton size="sm" variant="quiet" onClick={() => fileRef.current?.click()}>
+                            导入
+                        </WkButton>
+                        <WkButton size="sm" variant="quiet" onClick={exportSkills}>
+                            导出
+                        </WkButton>
+                        <span className="wk-spacer" />
+                        <WkButton size="sm" variant="quiet" onClick={onClose}>
+                            关闭
+                        </WkButton>
+                    </>
+                )
+            }
+        >
+            {editing || isNew ? (
+                <div className="agent-skill-form">
+                    <WkField label="名称">
+                        <WkInput
+                            value={draft.name}
+                            disabled={!!editing?.builtin}
+                            onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+                            placeholder="技能名"
+                        />
+                    </WkField>
+                    <WkField label="一句话描述">
+                        <WkInput
+                            value={draft.description}
+                            onChange={(event) => setDraft({ ...draft, description: event.target.value })}
+                            placeholder="告诉助手什么时候使用这张技能卡"
+                        />
+                    </WkField>
+                    <WkField label="正文">
+                        <WkTextarea
+                            value={draft.body}
+                            onChange={(event) => setDraft({ ...draft, body: event.target.value })}
+                            rows={10}
+                            placeholder="技能的执行步骤与注意事项"
+                        />
+                    </WkField>
+                    <div className="agent-config-row">
+                        <span>模式</span>
+                        <WkSegmented
+                            value={draft.mode}
+                            onChange={(value) => setDraft({ ...draft, mode: value as 'active' | 'passive' })}
+                            ariaLabel="技能模式"
+                            options={[
+                                { value: 'active', label: '主动（按需读取）' },
+                                { value: 'passive', label: '被动（每轮注入）' }
+                            ]}
+                        />
+                    </div>
+                    <div className="agent-config-row">
+                        <span>启用</span>
+                        <WkSwitch
+                            checked={draft.enabled}
+                            onChange={(next) => setDraft({ ...draft, enabled: next })}
+                            label="启用技能"
+                        />
+                    </div>
+                </div>
+            ) : (
+                <>
+                    <div className="agent-skill-list">
+                        {skills.map((skill) => (
+                            <article key={skill.id} className="agent-skill-card" data-disabled={!skill.enabled}>
+                                <div className="agent-skill-card-main">
+                                    <div className="agent-config-card-title">
+                                        {skill.name}
+                                        <span className="agent-chip">{skill.mode === 'active' ? '主动' : '被动'}</span>
+                                        {skill.builtin && <span className="agent-chip">内置</span>}
+                                    </div>
+                                    <p className="agent-muted">{skill.description || '（无描述）'}</p>
+                                </div>
+                                <WkSwitch
+                                    checked={skill.enabled}
+                                    onChange={async () => {
+                                        await toggleSkill(skill.id)
+                                        await reload()
+                                    }}
+                                    label={`${skill.name}启用`}
+                                />
+                                <WkButton size="sm" variant="quiet" onClick={() => startEdit(skill)}>
+                                    编辑
+                                </WkButton>
+                                {!skill.builtin && (
+                                    <WkButton
+                                        size="sm"
+                                        variant="quiet"
+                                        onClick={async () => {
+                                            if (!window.confirm(`删除技能「${skill.name}」？`)) return
+                                            await deleteSkill(skill.id)
+                                            await reload()
+                                        }}
+                                    >
+                                        删除
+                                    </WkButton>
+                                )}
+                            </article>
+                        ))}
+                    </div>
+                    <WkButton size="sm" variant="outline" leading={<Icon icon="mdi:plus" className="size-4" />} onClick={() => startEdit(null)}>
+                        新建技能
+                    </WkButton>
+                </>
+            )}
+        </WkDialog>
+    )
+}
+
+function TasksModal({
+    tasks,
+    activeId,
+    runningIds,
+    onSelect,
+    onCreate,
+    onDelete,
+    onClose
+}: {
+    tasks: AgentTask[]
+    activeId: string | null
+    runningIds: string[]
+    onSelect: (id: string) => void
+    onCreate: () => void
+    onDelete: (id: string) => void
+    onClose: () => void
+}) {
+    return (
+        <WkDialog
+            open
+            onClose={onClose}
+            title="任务"
+            width={520}
+            footer={
+                <>
+                    <WkButton size="sm" variant="outline" onClick={onCreate} leading={<Icon icon="mdi:plus" className="size-4" />}>
+                        新建任务
+                    </WkButton>
+                    <span className="wk-spacer" />
+                    <WkButton size="sm" variant="quiet" onClick={onClose}>
+                        关闭
+                    </WkButton>
+                </>
+            }
+        >
+            {tasks.length === 0 ? (
+                <p className="agent-muted">还没有任务</p>
+            ) : (
+                <div className="agent-task-list">
+                    {tasks.map((task) => {
+                        const dot = taskDot(task, runningIds.includes(task.id))
+                        return (
+                            <div key={task.id} className="agent-task-row" data-active={task.id === activeId}>
+                                <button type="button" className="agent-task-row-main" onClick={() => onSelect(task.id)}>
+                                    <span className="agent-dot" data-tone={dot.tone} aria-label={dot.label} />
+                                    <span className="min-w-0 flex-1">
+                                        <span className="block truncate">{task.title}</span>
+                                        <span className="agent-muted">
+                                            {STATUS_LABEL[task.status]} · {task.activities.length} 条记录
+                                        </span>
+                                    </span>
+                                </button>
+                                <WkButton size="sm" variant="quiet" onClick={() => onDelete(task.id)} aria-label="删除任务">
+                                    <Icon icon="mdi:close" className="size-4" />
+                                </WkButton>
+                            </div>
+                        )
+                    })}
+                </div>
+            )}
+        </WkDialog>
     )
 }

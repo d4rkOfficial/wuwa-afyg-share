@@ -1,4 +1,4 @@
-/* 设计系统 v2 · 核心层（全局加载）
+/* 设计系统 · 核心层（全局加载）
    按路由专用的样式见 wk-plaza / wk-data / wk-me / wk-editor / wk-rows / wk-overlay.css
 
    令牌挂在 :root 与 html.light 上（而不是 .wk 上）：
@@ -9,30 +9,30 @@
 /* ── 默认（墨夜）：深色主题 ────────────────────────────────────────────── */
 :root {
     /* 表面 */
-    --wk-bg: #14120f;
-    --wk-s1: #1b1815;
-    --wk-s2: #241f1a;
-    --wk-s3: #2c261f;
-    --wk-input: #17140f;
+    --wk-bg: #0d1417;
+    --wk-s1: #131c20;
+    --wk-s2: #1a252a;
+    --wk-s3: #202d33;
+    --wk-input: #0f171a;
 
     /* 线条：装饰 / 控件（后者必须 ≥3:1） */
-    --wk-line: #322d26;
-    --wk-ctrl-line: #787064;
+    --wk-line: #25333a;
+    --wk-ctrl-line: #5c7178;
 
     /* 文字 */
-    --wk-fg: #ece7dd;
-    --wk-fg-2: #c3bcaf;
-    --wk-fg-3: #a09a8e;
+    --wk-fg: #e7eff1;
+    --wk-fg-2: #bdcbd0;
+    --wk-fg-3: #91a4aa;
 
     /* 强调 */
-    --wk-accent: #c95762;
-    --wk-accent-text: #e0a3a8;
-    --wk-accent-solid: #a84a53;
-    --wk-accent-fg: #fdfcf9;
+    --wk-accent: #45c2b4;
+    --wk-accent-text: #74d8cc;
+    --wk-accent-solid: #147d72;
+    --wk-accent-fg: #ffffff;
 
-    --wk-danger: #e08585;
-    --wk-ok: #7fbf9a;
-    --wk-warn: #d9b26a;
+    --wk-danger: #f18b83;
+    --wk-ok: #6fd3a1;
+    --wk-warn: #e2b86c;
 
     /* 元素/属性色（角色徽标、配队卡片用；由工具箱同一套色板衍生） */
     --element-冷凝: #86b5cf;
@@ -43,37 +43,35 @@
     --element-湮灭: #cf8fa6;
     --element-物理: #b9b3a8;
 
-    --wk-focus: #c95762;   /* 墨夜：与 --wk-accent 同值，焦点环即品牌色 */
+    --wk-focus: #5bd0c3;
 
-    /* 全站点阵底的点色（基调来自工具箱落地页：暖白点 / 暖棕点） */
-    --wk-dot: rgba(216, 184, 146, 0.22);
-    /* 光标附近聚光灯用的点色：比底图亮一档，悬停时点阵才「跳出来」 */
-    --wk-dot-spot: rgba(240, 218, 184, 0.62);
+    --wk-dot: transparent;
+    --wk-dot-spot: transparent;
 
     /* 启动器下载卡片右下的平台水印图标：墨夜底用「滤色」才不会糊成黑块 */
     --wk-art-fg: rgba(240, 226, 205, 0.13);
     --wk-art-blend: screen;
 
-    --wk-scrim: rgba(6, 5, 4, 0.7);
+    --wk-scrim: rgba(3, 8, 10, 0.68);
     /* 投影一律「硬」的：模糊半径恒为 0，只用 1–6px 的硬偏移叠出厚度。
        小于 4px 的偏移在深色底上几乎看不见，所以墨夜靠「内阴影高光 + 硬偏移」共同拉出层次。 */
-    --wk-elev-1: 0 1px 0 rgba(0, 0, 0, 0.55), 0 2px 0 rgba(0, 0, 0, 0.22);
-    --wk-elev-2: 0 2px 0 rgba(0, 0, 0, 0.6), 0 6px 0 rgba(0, 0, 0, 0.24);
+    --wk-elev-1: 0 1px 0 rgba(0, 0, 0, 0.32);
+    --wk-elev-2: 0 2px 0 rgba(0, 0, 0, 0.36);
     /* 按钮投影：实心按钮用它立起来（比 elev-1 明显） */
-    --wk-btn-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
+    --wk-btn-shadow: 0 1px 0 rgba(0, 0, 0, 0.32);
     /* 内阴影：inset-1 = 内凹（输入框 / 编辑区 / 分段容器），
        inset-2 = 上缘高光 + 下缘压暗（卡片 / 浮层 / 选中项） */
-    --wk-inset-1: inset 0 1px 0 rgba(0, 0, 0, 0.5), inset 0 -1px 0 rgba(255, 255, 255, 0.035);
-    --wk-inset-2: inset 0 1px 0 rgba(255, 255, 255, 0.06), inset 0 -1px 0 rgba(0, 0, 0, 0.28);
+    --wk-inset-1: inset 0 1px 0 rgba(0, 0, 0, 0.32);
+    --wk-inset-2: inset 0 1px 0 rgba(255, 255, 255, 0.045);
     /* 反方向（向上的）硬阴影：粘底的操作条用，把它从内容里掀起来 */
-    --wk-elev-up: 0 -1px 0 var(--wk-line), 0 -3px 0 rgba(0, 0, 0, 0.4);
+    --wk-elev-up: 0 -1px 0 var(--wk-line);
 
     /* 水彩配色：低彩度三色晕染（玫 / 青 / 黄），只铺在卡片表面，页面底图不水彩化。
        轮廓线比装饰线 --wk-line 亮一档，让卡片分界清晰。 */
-    --wk-wash-a: oklch(66% 0.05 350 / 0.16);
-    --wk-wash-b: oklch(68% 0.05 200 / 0.14);
-    --wk-wash-c: oklch(70% 0.05 85 / 0.13);
-    --wk-card-line: #4a4339;
+    --wk-wash-a: transparent;
+    --wk-wash-b: transparent;
+    --wk-wash-c: transparent;
+    --wk-card-line: #2b3c43;
 
     /* 尺度（两主题共用） */
     --wk-t-meta: 12px;
@@ -86,8 +84,8 @@
     --wk-h-sm: 32px;
     --wk-h-md: 36px;
 
-    --wk-r-1: 4px;
-    --wk-r-2: 8px;
+    --wk-r-1: 10px;
+    --wk-r-2: 16px;
 
     --wk-row: 44px;
     --wk-trow: 40px;
@@ -98,7 +96,11 @@
     --wk-gap: 12px;
     --wk-pad: 16px;
 
-    --wk-max: 1040px;
+    --wk-max: 1120px;
+
+    --wk-font-sans: 'PingFang SC', 'HarmonyOS Sans SC', 'Noto Sans SC', 'Microsoft YaHei', system-ui, sans-serif;
+    --wk-font-display: 'FangXinShu', 'Songti SC', SimSun, serif;
+    --wk-font-mono: 'JetBrains Mono', ui-monospace, monospace;
 }
 
 /* ── 纸（浅色主题）：暖纸底 ──────────────────────────────────────────────── */
@@ -106,27 +108,27 @@ html.light {
     /* 页面底色（--wk-bg）保持原样；下面这几个是**组件表面**色阶，
        把奶黄的饱和度降下来（s2 的 R−B 从 14 收到 9），页面不再是"整片奶油"。
        对比度复核：fg-3 在 s2 上 4.64:1、控件描边在 s2 上 3.19:1，都还在线上。 */
-    --wk-bg: #f4f1ea;
-    --wk-s1: #fcfbf9;
-    --wk-s2: #edeae4;
-    --wk-s3: #fefefc;
-    --wk-input: #fefefc;
+    --wk-bg: #f3f6f6;
+    --wk-s1: #ffffff;
+    --wk-s2: #edf2f3;
+    --wk-s3: #ffffff;
+    --wk-input: #ffffff;
 
-    --wk-line: #e0d9cd;
-    --wk-ctrl-line: #8a8175;
+    --wk-line: #dbe5e7;
+    --wk-ctrl-line: #7b8f94;
 
-    --wk-fg: #23201c;
-    --wk-fg-2: #4a443c;
-    --wk-fg-3: #6f675c;
+    --wk-fg: #132226;
+    --wk-fg-2: #405357;
+    --wk-fg-3: #61757a;
 
-    --wk-accent: #a8454f;
-    --wk-accent-text: #a8454f;
-    --wk-accent-solid: #9c3b45;
-    --wk-accent-fg: #fdfcf9;
+    --wk-accent: #0f7a6f;
+    --wk-accent-text: #0d6e64;
+    --wk-accent-solid: #0f766e;
+    --wk-accent-fg: #ffffff;
 
-    --wk-danger: #a8443f;
-    --wk-ok: #3f7a5c;
-    --wk-warn: #8a6a2f;
+    --wk-danger: #b42318;
+    --wk-ok: #157f5b;
+    --wk-warn: #8a5a12;
 
     /* 属性色：深色主题那组直接用在纸上只有 ~2:1，这里换同色相压深版 */
     --element-冷凝: #41718a;
@@ -137,43 +139,39 @@ html.light {
     --element-湮灭: #a0516a;
     --element-物理: #6b6459;
 
-    --wk-focus: #a8454f;   /* 纸：与 --wk-accent 同值 */
+    --wk-focus: #0f7a6f;
 
-    /* 纸上用暖棕点，压在奶黄底上不刺眼 */
-    --wk-dot: rgba(157, 123, 82, 0.34);
-    --wk-dot-spot: rgba(120, 86, 48, 0.6);
+    --wk-dot: transparent;
+    --wk-dot-spot: transparent;
 
     /* 纸：暖棕水印 + 正片叠底 */
     --wk-art-fg: rgba(120, 96, 66, 0.34);
     --wk-art-blend: multiply;
 
-    --wk-scrim: rgba(52, 46, 40, 0.42);
+    --wk-scrim: rgba(15, 32, 36, 0.4);
     /* 同上：模糊半径恒为 0。纸上用暖墨色硬阴影，像压了一层纸 */
-    --wk-elev-1: 0 1px 0 rgba(35, 33, 30, 0.17), 0 2px 0 rgba(35, 33, 30, 0.06);
-    --wk-elev-2: 0 2px 0 rgba(35, 33, 30, 0.18), 0 6px 0 rgba(35, 33, 30, 0.07);
-    --wk-btn-shadow: 0 1px 0 rgba(35, 33, 30, 0.2);
-    --wk-inset-1: inset 0 1px 0 rgba(35, 33, 30, 0.07), inset 0 -1px 0 rgba(255, 255, 255, 0.7);
-    --wk-inset-2: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(35, 33, 30, 0.06);
-    --wk-elev-up: 0 -1px 0 var(--wk-line), 0 -3px 0 rgba(35, 33, 30, 0.1);
+    --wk-elev-1: 0 1px 0 rgba(19, 34, 38, 0.06);
+    --wk-elev-2: 0 2px 0 rgba(19, 34, 38, 0.08);
+    --wk-btn-shadow: 0 1px 0 rgba(19, 34, 38, 0.12);
+    --wk-inset-1: inset 0 1px 0 rgba(19, 34, 38, 0.05);
+    --wk-inset-2: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+    --wk-elev-up: 0 -1px 0 var(--wk-line);
 
     /* 纸上水彩：低彩度、比墨夜略实一点，仍是淡淡一层 */
-    --wk-wash-a: oklch(88% 0.055 350 / 0.5);
-    --wk-wash-b: oklch(88% 0.05 200 / 0.45);
-    --wk-wash-c: oklch(89% 0.05 85 / 0.42);
-    --wk-card-line: #c9bfae;
+    --wk-wash-a: transparent;
+    --wk-wash-b: transparent;
+    --wk-wash-c: transparent;
+    --wk-card-line: #cfdcde;
 }
 
 /* ── 作用域：字体与底色（令牌已在 :root / html.light 上）────────────────── */
 .wk {
     color: var(--wk-fg);
     background: var(--wk-bg);
-    /* 全站唯一字族：FangXinShu，包括数字与代码。
-       兜底只用于字体加载失败，不主动引入无衬线 / 等宽字体。
-       FangXinShu 没有等宽数字（无 tnum），数字对齐一律靠「定宽列 + 右对齐」。 */
-    font-family: 'FangXinShu', 'Songti SC', SimSun, serif;
+    font-family: var(--wk-font-sans);
     font-size: var(--wk-t-body);
-    line-height: 1.55;
-    letter-spacing: 0.01em;
+    line-height: 1.6;
+    letter-spacing: 0;
     -webkit-font-smoothing: antialiased;
 }
 
@@ -322,11 +320,10 @@ html.light {
     justify-content: center;
     gap: 6px;
     padding: 0 14px;
-    border: 1px solid var(--wk-ctrl-line);
+    border: 1px solid var(--wk-line);
     border-radius: var(--wk-r-1);
-    /* 默认按钮＝有底色的实心片：表面色 + 一档投影，不再是"只有描边" */
     background: var(--wk-s1);
-    box-shadow: var(--wk-btn-shadow);
+    box-shadow: none;
     color: var(--wk-fg);
     font-family: inherit;
     font-size: var(--wk-t-body);
@@ -342,7 +339,7 @@ html.light {
 
 .wk-btn:hover:not(:disabled) {
     background: var(--wk-s2);
-    border-color: var(--wk-fg-3);
+    border-color: var(--wk-ctrl-line);
 }
 
 .wk-btn:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -367,13 +364,13 @@ html.light {
    注意继承自 .wk-btn 的描边必须显式置透明，否则会带上默认描边。 */
 .wk-btn--quiet {
     border-color: transparent;
-    background: var(--wk-s2);
+    background: transparent;
     box-shadow: none;
     color: var(--wk-fg-2);
 }
 
 .wk-btn--quiet:hover:not(:disabled) {
-    background: var(--wk-s1);
+    background: var(--wk-s2);
     color: var(--wk-fg);
 }
 
@@ -533,14 +530,13 @@ html.light {
     gap: 4px;
     height: 20px;
     flex-shrink: 0;
-    border: 1px solid var(--wk-ctrl-line);
-    border-radius: var(--wk-r-1);
-    padding: 0 7px;
+    border: 1px solid var(--wk-line);
+    border-radius: 999px;
+    padding: 0 8px;
     font-size: var(--wk-t-meta);
     line-height: 1;
     color: var(--wk-fg-3);
     white-space: nowrap;
-    box-shadow: var(--wk-inset-2);
 }
 
 .wk-badge--accent { border-color: transparent; background: var(--wk-accent-solid); color: var(--wk-accent-fg); }
@@ -681,12 +677,7 @@ html.light {
     overflow: hidden;
     border: 1px solid var(--wk-card-line);
     border-radius: var(--wk-r-2);
-    /* 水彩晕染：三层极淡色斑叠在卡面上，轮廓仍由实边 + 硬阴影界定。
-       背景底图保持纯色（不水彩化），只有卡片表面带水彩感。 */
-    background:
-        radial-gradient(120% 90% at 8% 0%, var(--wk-wash-a), transparent 60%),
-        radial-gradient(110% 90% at 100% 100%, var(--wk-wash-b), transparent 62%),
-        var(--wk-s1);
+    background: var(--wk-s1);
     box-shadow: var(--wk-elev-1), var(--wk-inset-2);
 }
 
@@ -698,6 +689,12 @@ html.light {
 .wk-dl-card {
     position: relative;
     isolation: isolate;
+    transition: border-color 140ms ease-out;
+}
+
+.wk-dl-card:hover,
+.wk-dl-card[data-recommended='true'] {
+    border-color: color-mix(in srgb, var(--wk-accent) 48%, var(--wk-card-line));
 }
 
 .wk-dl-card-body {

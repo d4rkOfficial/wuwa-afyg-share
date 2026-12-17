@@ -680,3 +680,549 @@ html.light .agent-shell {
 .agent-table-input::placeholder {
     color: var(--agent-fg-3);
 }
+
+/* ── 现代界面覆盖：与全站令牌统一 ────────────────────────────────────── */
+.agent-shell {
+    --agent-bg: var(--wk-bg);
+    --agent-panel: var(--wk-s1);
+    --agent-panel-2: var(--wk-s2);
+    --agent-border: var(--wk-line);
+    --agent-border-strong: var(--wk-ctrl-line);
+    --agent-fg: var(--wk-fg);
+    --agent-fg-2: var(--wk-fg-2);
+    --agent-fg-3: var(--wk-fg-3);
+    --agent-primary: var(--wk-accent-solid);
+    --agent-primary-fg: var(--wk-accent-fg);
+    --agent-accent: var(--wk-accent);
+    --agent-ok: var(--wk-ok);
+    --agent-warn: var(--wk-warn);
+    --agent-danger: var(--wk-danger);
+    background: var(--wk-bg);
+    color: var(--wk-fg);
+    font-family: var(--wk-font-sans);
+    font-size: var(--wk-t-body);
+    line-height: 1.6;
+    letter-spacing: 0;
+    top: var(--wk-topbar-h);
+}
+
+.agent-rail {
+    width: 16rem;
+    border-right: 1px solid var(--wk-line);
+    background: var(--wk-s1);
+}
+
+.agent-rail-head {
+    padding: 12px;
+    border-bottom: 1px solid var(--wk-line);
+    color: var(--wk-fg);
+    font-size: var(--wk-t-body);
+}
+
+.agent-rail-list {
+    padding: 8px;
+    gap: 2px;
+}
+
+.agent-rail-item {
+    border-radius: var(--wk-r-1);
+    color: var(--wk-fg-2);
+}
+
+.agent-rail-item[data-active='true'],
+.agent-rail-item:hover {
+    background: var(--wk-s2);
+    color: var(--wk-fg);
+}
+
+.agent-main {
+    background: var(--wk-bg);
+}
+
+.agent-topbar {
+    gap: 8px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--wk-line);
+    background: var(--wk-s1);
+}
+
+.agent-topbar-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--wk-fg);
+    font-size: var(--wk-t-body);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.agent-topbar-spacer {
+    display: none;
+}
+
+.agent-topbar .agent-btn {
+    min-height: var(--wk-h-sm);
+    border-color: var(--wk-line);
+    border-radius: var(--wk-r-1);
+    background: var(--wk-s1);
+    color: var(--wk-fg-2);
+    padding: 0 8px;
+}
+
+.agent-topbar .agent-btn:hover:not(:disabled) {
+    background: var(--wk-s2);
+    color: var(--wk-fg);
+}
+
+.agent-topbar .agent-btn-primary {
+    border-color: transparent;
+    background: var(--wk-accent-solid);
+    color: var(--wk-accent-fg);
+}
+
+.agent-rail-item .agent-muted,
+.agent-muted {
+    color: var(--wk-fg-3);
+    font-size: var(--wk-t-meta);
+}
+
+.agent-chip {
+    border-color: var(--wk-line);
+    background: var(--wk-s2);
+    color: var(--wk-fg-3);
+    font-size: var(--wk-t-meta);
+}
+
+.agent-thread {
+    padding: 16px 18px 24px;
+}
+
+.agent-thread-inner {
+    gap: 12px;
+    max-width: 56rem;
+}
+
+.agent-user {
+    border-color: var(--wk-card-line);
+    border-radius: var(--wk-r-2);
+    background: color-mix(in srgb, var(--wk-accent) 10%, var(--wk-s1));
+    color: var(--wk-fg);
+}
+
+.agent-tool,
+.agent-approval {
+    border-color: var(--wk-card-line);
+    border-radius: var(--wk-r-2);
+    background: var(--wk-s1);
+    box-shadow: var(--wk-elev-1), var(--wk-inset-2);
+}
+
+.agent-approval {
+    border-color: color-mix(in srgb, var(--wk-accent) 52%, var(--wk-card-line));
+}
+
+.agent-tool-head {
+    padding: 8px 12px;
+    color: var(--wk-fg-2);
+}
+
+.agent-tool-head:hover {
+    background: var(--wk-s2);
+}
+
+.agent-pre {
+    border-top-color: var(--wk-line);
+    background: var(--wk-s2);
+    color: var(--wk-fg-2);
+    font-family: var(--wk-font-mono);
+    font-size: var(--wk-t-meta);
+}
+
+.agent-mono {
+    font-family: var(--wk-font-mono);
+    font-size: var(--wk-t-meta);
+}
+
+.agent-approval-head {
+    padding: 10px 12px;
+    border-bottom-color: var(--wk-line);
+}
+
+.agent-diff {
+    padding: 10px 12px;
+}
+
+.agent-approval-foot {
+    border-top-color: var(--wk-line);
+    padding: 10px 12px;
+}
+
+.agent-composer {
+    border-top-color: var(--wk-line);
+    background: var(--wk-s1);
+    padding: 12px 18px 16px;
+}
+
+.agent-input-wrap {
+    border-color: var(--wk-card-line);
+    border-radius: var(--wk-r-2);
+    background: var(--wk-s1);
+    box-shadow: var(--wk-elev-1), var(--wk-inset-2);
+}
+
+.agent-input-wrap:focus-within {
+    border-color: var(--wk-accent);
+}
+
+.agent-input {
+    color: var(--wk-fg);
+}
+
+.agent-btn {
+    border-color: var(--wk-line);
+    border-radius: var(--wk-r-1);
+    color: var(--wk-fg-2);
+}
+
+.agent-btn:hover:not(:disabled) {
+    background: var(--wk-s2);
+    color: var(--wk-fg);
+}
+
+.agent-btn-primary {
+    background: var(--wk-accent-solid);
+    color: var(--wk-accent-fg);
+}
+
+.agent-btn-primary:hover:not(:disabled) {
+    background: var(--wk-accent);
+    color: var(--wk-accent-fg);
+}
+
+.agent-btn-danger {
+    border-color: color-mix(in srgb, var(--wk-danger) 45%, var(--wk-line));
+    color: var(--wk-danger);
+}
+
+.agent-btn-danger:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--wk-danger) 10%, var(--wk-s1));
+}
+
+/* 顶栏与弹窗新类 */
+.agent-mobile-only {
+    display: none;
+}
+
+.agent-topbar-tools {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.agent-tools-dialog {
+    display: grid;
+    gap: 8px;
+}
+
+.agent-tools-dialog .agent-btn {
+    width: 100%;
+    min-height: 44px;
+    justify-content: flex-start;
+    padding: 0 12px;
+}
+
+.agent-tools-dialog .agent-btn-label {
+    display: inline;
+}
+
+.agent-workspace-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.agent-workspace-toolbar > input {
+    flex: 1;
+    min-width: 160px;
+}
+
+.agent-config-list,
+.agent-skill-list,
+.agent-snapshot-list,
+.agent-task-list {
+    display: grid;
+    gap: 8px;
+}
+
+.agent-config-card,
+.agent-skill-card,
+.agent-snapshot-card,
+.agent-task-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid var(--wk-card-line);
+    border-radius: var(--wk-r-2);
+    background: var(--wk-s1);
+}
+
+.agent-config-card[data-active='true'] {
+    border-color: var(--wk-accent);
+    background: color-mix(in srgb, var(--wk-accent) 7%, var(--wk-s1));
+}
+
+.agent-config-card-main,
+.agent-skill-card-main {
+    display: grid;
+    flex: 1;
+    min-width: 160px;
+    gap: 4px;
+}
+
+.agent-config-card-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    color: var(--wk-fg);
+    font-weight: 600;
+}
+
+.agent-config-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.agent-config-form,
+.agent-skill-form {
+    display: grid;
+    gap: 12px;
+}
+
+.agent-config-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.agent-config-title {
+    font-weight: 600;
+}
+
+.agent-config-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 10px;
+}
+
+.agent-config-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--wk-line);
+    border-radius: var(--wk-r-1);
+    background: var(--wk-s2);
+}
+
+.agent-config-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.agent-snapshot-head {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.agent-snapshot-card {
+    display: grid;
+    align-content: start;
+}
+
+.agent-snapshot-card .agent-pre {
+    max-height: 12rem;
+    margin: 0;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.agent-skill-card[data-disabled='true'] {
+    opacity: 0.62;
+}
+
+.agent-skill-card-main p {
+    margin: 0;
+}
+
+.agent-task-row {
+    padding: 0;
+}
+
+.agent-task-row[data-active='true'] {
+    border-color: var(--wk-accent);
+}
+
+.agent-task-row-main {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 0;
+    background: transparent;
+    color: var(--wk-fg);
+    text-align: left;
+    cursor: pointer;
+}
+
+.agent-task-row-main:hover {
+    background: var(--wk-s2);
+}
+
+.agent-task-row .agent-dot {
+    margin-top: 6px;
+}
+
+@media (max-width: 900px) {
+    .agent-rail {
+        display: none;
+    }
+
+    .agent-mobile-only {
+        display: inline-flex;
+    }
+
+    .agent-topbar-tools {
+        display: none;
+    }
+
+    .agent-topbar {
+        padding: 8px 10px;
+    }
+
+    .agent-thread {
+        padding: 12px 10px 20px;
+    }
+
+    .agent-composer {
+        padding: 8px 10px 12px;
+    }
+
+    .agent-topbar .agent-btn,
+    .agent-topbar .agent-btn-xs {
+        padding: 0 7px;
+    }
+
+    .agent-thread-inner {
+        gap: 10px;
+    }
+
+    .agent-config-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 520px) {
+    .agent-topbar-title {
+        flex-basis: 100%;
+        order: -1;
+    }
+
+    .agent-chip {
+        display: none;
+    }
+
+    .agent-input-wrap {
+        align-items: flex-end;
+    }
+
+    .agent-user {
+        max-width: 96%;
+    }
+}
+
+html.light .agent-shell {
+    --agent-bg: var(--wk-bg);
+    --agent-panel: var(--wk-s1);
+    --agent-panel-2: var(--wk-s2);
+    --agent-border: var(--wk-line);
+    --agent-border-strong: var(--wk-ctrl-line);
+    --agent-fg: var(--wk-fg);
+    --agent-fg-2: var(--wk-fg-2);
+    --agent-fg-3: var(--wk-fg-3);
+    --agent-primary: var(--wk-accent-solid);
+    --agent-primary-fg: var(--wk-accent-fg);
+    --agent-accent: var(--wk-accent);
+    --agent-ok: var(--wk-ok);
+    --agent-warn: var(--wk-warn);
+    --agent-danger: var(--wk-danger);
+}
+
+.agent-welcome {
+    display: grid;
+    justify-items: center;
+    gap: 12px;
+    padding: 72px 16px;
+    text-align: center;
+}
+
+.agent-welcome-dot {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+    font-family: var(--wk-font-mono);
+    font-size: var(--wk-t-meta);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    border: 1px solid var(--wk-card-line);
+    border-radius: var(--wk-r-2);
+    background: var(--wk-s1);
+    color: var(--wk-accent-text);
+    box-shadow: var(--wk-elev-1), var(--wk-inset-2);
+}
+
+.agent-welcome-actions {
+    display: grid;
+    width: min(560px, 100%);
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 8px;
+    margin-top: 4px;
+}
+
+.agent-welcome-card {
+    min-height: 48px;
+    padding: 10px 12px;
+    border: 1px solid var(--wk-card-line);
+    border-radius: var(--wk-r-2);
+    background: var(--wk-s1);
+    color: var(--wk-fg-2);
+    font-family: inherit;
+    font-size: var(--wk-t-meta);
+    text-align: left;
+    cursor: pointer;
+    box-shadow: var(--wk-elev-1);
+    transition: border-color 140ms ease-out, color 140ms ease-out;
+}
+
+.agent-welcome-card:hover {
+    border-color: var(--wk-accent);
+    color: var(--wk-fg);
+}

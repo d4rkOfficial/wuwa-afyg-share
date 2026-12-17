@@ -60,10 +60,7 @@ export default async function AdminUsersPage() {
     return (
         <WkRoot>
             <WkContainer>
-                <WkPageHead
-                    title="管理员管理"
-                    sub="按用户名授权管理员；仅授出者可收回自己的授权。被撤销的管理员，其授出的权限一并收回（连坐）。"
-                />
+                <WkPageHead title="管理员管理" sub="按用户名授权与撤销" />
                 <div style={{ marginTop: 16, maxWidth: 720 }}>
                     <AdminUsers admins={view} />
                 </div>

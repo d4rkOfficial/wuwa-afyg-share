@@ -24,6 +24,7 @@ interface StreamRequestBody {
     baseUrl?: string
     apiKey?: string
     body?: Record<string, unknown>
+    headers?: Record<string, string>
 }
 
 function json(data: unknown, status: number): Response {
@@ -73,6 +74,12 @@ export async function POST(req: Request) {
     const baseUrl = (input.baseUrl ?? '').trim().replace(/\/+$/, '')
     const apiKey = (input.apiKey ?? '').trim()
     const body = input.body
+    const customHeaders: Record<string, string> = {}
+    const blockedHeaders = /^(host|content-length|connection|transfer-encoding|upgrade|proxy-|authorization|cookie)$/i
+    for (const [key, value] of Object.entries(input.headers ?? {})) {
+        if (!/^[A-Za-z0-9-]+$/.test(key) || blockedHeaders.test(key)) continue
+        if (typeof value === 'string') customHeaders[key] = value
+    }
 
     if (!apiKey) return json({ type: 'error', message: '缺少 API Key' }, 400)
     if (!body || typeof body !== 'object') return json({ type: 'error', message: '缺少请求体' }, 400)
@@ -86,6 +93,7 @@ export async function POST(req: Request) {
         upstream = await fetch(`${baseUrl}/chat/completions`, {
             method: 'POST',
             headers: {
+                ...customHeaders,
                 'Content-Type': 'application/json',
                 Authorization: `Bearer ${apiKey}`
             },

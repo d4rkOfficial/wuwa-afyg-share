@@ -25,7 +25,7 @@ import {
     WkRows,
     WkSectionHead,
     WkSegmented,
-    WkSelect,
+    WkDropdown,
     WkSpacer,
     WkSwitch,
     WkTextarea,
@@ -107,11 +107,16 @@ export default function Specimen({ sampleAuthor = '长离手法大神' }: { samp
                                     <WkInput placeholder="布兰特" />
                                 </WkField>
                                 <WkField label="下拉">
-                                    <WkSelect defaultValue="a">
-                                        <option value="a">角色</option>
-                                        <option value="b">武器</option>
-                                        <option value="c">套装</option>
-                                    </WkSelect>
+                                    <WkDropdown
+                                        value="a"
+                                        onChange={() => undefined}
+                                        ariaLabel="示例下拉"
+                                        options={[
+                                            { value: 'a', label: '角色' },
+                                            { value: 'b', label: '武器' },
+                                            { value: 'c', label: '套装' }
+                                        ]}
+                                    />
                                 </WkField>
                                 <WkField label="多行" hint="高度随内容自动增长，超出后在框内滚动">
                                     <WkTextarea rows={3} placeholder="施放共鸣技能时，布兰特基于共鸣效率获得额外攻击…" />
@@ -199,15 +204,16 @@ export default function Specimen({ sampleAuthor = '长离手法大神' }: { samp
                         <div className="wk-editor">
                             <div className="wk-editor-head">
                                 <div className="wk-editor-picker">
-                                    <WkSelect
+                                    <WkDropdown
                                         value={entity}
-                                        onChange={(event) => setEntity(event.target.value)}
-                                        aria-label="选择实体"
-                                    >
-                                        <option value="布兰特">布兰特 · 角色 · 15 条</option>
-                                        <option value="散华">散华 · 角色 · 6 条</option>
-                                        <option value="釉瑚">釉瑚 · 角色 · 32 条</option>
-                                    </WkSelect>
+                                        onChange={setEntity}
+                                        ariaLabel="选择实体"
+                                        options={[
+                                            { value: '布兰特', label: '布兰特 · 角色 · 15 条' },
+                                            { value: '散华', label: '散华 · 角色 · 6 条' },
+                                            { value: '釉瑚', label: '釉瑚 · 角色 · 32 条' }
+                                        ]}
+                                    />
                                 </div>
                                 <WkButton size="sm">新建实体</WkButton>
                                 <WkBadge tone="warn">未保存</WkBadge>

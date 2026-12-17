@@ -38,32 +38,30 @@ export default async function BuffSetsPage() {
             <WkContainer>
                 <WkPageHead
                     title="Buff 集"
-                    sub={`角色 / 武器 / 首位声骸 / 套装的固定增益数值，供工具箱一键导入 · ${entityCount} 个实体 · ${rows.length} 条 Buff`}
+                    sub={`${entityCount} 个实体 · ${rows.length} 条 Buff`}
                     actions={
-                        <>
-                            <a
-                                href="/api/buff-sets/export"
-                                className="wk-btn"
-                                title="下载最新快照（无快照时为当前数据）的全量 SQL，可在 PostgreSQL / Supabase 直接执行"
+                        canEdit ? (
+                            <Link
+                                href={user ? '/edit/buff-sets' : '/login?redirect=/edit/buff-sets'}
+                                className="wk-btn wk-btn--primary"
                             >
-                                导出 SQL
-                            </a>
-                            {canEdit && (
-                                <Link
-                                    href={user ? '/edit/buff-sets' : '/login?redirect=/edit/buff-sets'}
-                                    className={editable ? 'wk-btn wk-btn--primary' : 'wk-btn'}
-                                    title={
-                                        editable
-                                            ? '编辑锁已关闭：登录后即可编辑（被单独锁定的条目仍仅管理员可改）'
-                                            : 'Buff 集编辑锁开启中：仅管理员可编辑'
-                                    }
-                                >
-                                    {editable ? (user ? '编辑 Buff 集' : '登录后编辑') : 'Buff 集管理'}
-                                </Link>
-                            )}
-                        </>
+                                {user ? '编辑' : '登录后编辑'}
+                            </Link>
+                        ) : (
+                            <span className="wk-badge">全局锁定</span>
+                        )
                     }
                 />
+                <div className="wk-toolbar" style={{ marginTop: 4 }}>
+                    <a
+                        href="/api/buff-sets/export"
+                        className="wk-clear"
+                        title="下载最新快照（无快照时为当前数据）的全量 SQL，可在 PostgreSQL / Supabase 直接执行"
+                    >
+                        导出 SQL
+                    </a>
+                    <span className="wk-meta">供工具箱同步</span>
+                </div>
 
                 <div style={{ marginTop: 16 }}>
                     {error ? (

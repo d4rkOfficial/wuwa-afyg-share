@@ -1,19 +1,17 @@
 'use client'
 
-// 顶栏「编辑锁」：原来挂在页脚，但被 fixed 外壳盖住、且在需要它的页面不可达。
-// 现在放顶栏右侧（仅管理员）：一个锁图标 + 有锁定生效时的小圆点，点开是两把锁的开关。
-import { useEffect, useRef, useState, useTransition } from 'react'
+// 顶栏「编辑锁」：居中弹窗内管理三个数据域的全局锁，窄屏同样可用。
+import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Icon } from '@iconify/react'
-import { WkIconButton, WkSwitch, wkToast } from '@/design'
+import { WkButton, WkDialog, WkSwitch, wkToast } from '@/design'
 import { setEditLock } from '@/lib/actions/edit-locks'
-import { isImeComposing } from '@/lib/keyboard'
 import type { EditScope } from '@/lib/types/db'
 
 const ROWS: Array<{ scope: EditScope; label: string; hint: string }> = [
     { scope: 'buff_sets', label: 'Buff 集', hint: '条目级锁在编辑页逐个实体设置' },
     { scope: 'substat_sets', label: '标准词条集', hint: '条目级锁在编辑页逐个角色设置' },
-    { scope: 'entity_infos', label: '实体数据', hint: '角色 / 武器 / 声骸 / 套装的 info 覆盖' }
+    { scope: 'entity_infos', label: '实体数据', hint: '角色、武器、声骸、套装的 info 覆盖' }
 ]
 
 export default function WkLockPopover({
@@ -33,25 +31,6 @@ export default function WkLockPopover({
         substat_sets: substatSetsLocked,
         entity_infos: entityInfosLocked
     })
-    const wrapRef = useRef<HTMLDivElement>(null)
-
-    useEffect(() => {
-        if (!open) return
-        function onDown(event: MouseEvent) {
-            if (wrapRef.current?.contains(event.target as Node)) return
-            setOpen(false)
-        }
-        function onKey(event: KeyboardEvent) {
-            if (isImeComposing(event)) return
-            if (event.key === 'Escape') setOpen(false)
-        }
-        document.addEventListener('mousedown', onDown)
-        document.addEventListener('keydown', onKey)
-        return () => {
-            document.removeEventListener('mousedown', onDown)
-            document.removeEventListener('keydown', onKey)
-        }
-    }, [open])
 
     const anyLocked = locks.buff_sets || locks.substat_sets || locks.entity_infos
 
@@ -71,54 +50,64 @@ export default function WkLockPopover({
     }
 
     return (
-        <div className="wk-pop" ref={wrapRef}>
-            <WkIconButton
-                label="编辑锁"
+        <>
+            <WkButton
+                type="button"
                 variant="quiet"
                 size="sm"
                 aria-haspopup="dialog"
                 aria-expanded={open}
-                onClick={() => setOpen((value) => !value)}
+                aria-label="编辑锁"
+                title="编辑锁"
+                leading={
+                    <span className="wk-lock-trigger">
+                        <Icon
+                            icon={anyLocked ? 'mdi:lock-outline' : 'mdi:lock-open-variant-outline'}
+                            className="wk-nav-icon"
+                            aria-hidden="true"
+                        />
+                        {anyLocked && <span className="wk-lockdot" aria-hidden="true" />}
+                    </span>
+                }
+                onClick={() => setOpen(true)}
             >
-                <span style={{ position: 'relative', display: 'inline-flex' }}>
-                    <Icon
-                        icon={anyLocked ? 'mdi:lock-outline' : 'mdi:lock-open-variant-outline'}
-                        className="wk-nav-icon"
-                        aria-hidden="true"
-                    />
-                    {anyLocked && <span className="wk-lockdot" aria-hidden="true" />}
-                </span>
-            </WkIconButton>
+                <span className="wk-toplink-label">编辑锁</span>
+            </WkButton>
 
-            {open && (
-                <div className="wk-pop-panel" role="dialog" aria-label="编辑锁">
-                    <div className="wk-label" style={{ paddingBottom: 8, borderBottom: '1px solid var(--wk-line)' }}>
-                        编辑锁 · 仅管理员
-                    </div>
+            <WkDialog
+                open={open}
+                onClose={() => setOpen(false)}
+                title="编辑锁"
+                width={460}
+                footer={
+                    <WkButton variant="quiet" size="sm" onClick={() => setOpen(false)}>
+                        关闭
+                    </WkButton>
+                }
+            >
+                <div className="wk-lock-list">
                     {ROWS.map((row) => {
                         const locked = locks[row.scope]
                         return (
-                            <div className="wk-pop-row" key={row.scope}>
+                            <div className="wk-lock-row" key={row.scope}>
+                                <div className="wk-lock-row-main">
+                                    <span className="wk-lock-row-title">{row.label}</span>
+                                    <span className="wk-meta">
+                                        {locked ? '仅管理员可编辑' : '登录用户可编辑'} · {row.hint}
+                                    </span>
+                                </div>
                                 <WkSwitch
                                     checked={locked}
                                     onChange={() => toggle(row.scope)}
                                     label={`${row.label}锁定`}
                                     disabled={pending}
                                 />
-                                <div style={{ minWidth: 0 }}>
-                                    <div style={{ fontSize: 'var(--wk-t-body)' }}>{row.label}</div>
-                                    <div className="wk-meta">
-                                        {locked ? '当前仅管理员可编辑' : '当前登录用户可编辑'} · {row.hint}
-                                    </div>
-                                </div>
                             </div>
                         )
                     })}
-                    <div className="wk-meta" style={{ paddingTop: 8 }}>
-                        锁状态对所有访客生效。
-                    </div>
                 </div>
-            )}
-        </div>
+                <p className="wk-meta">锁状态对所有访客生效。</p>
+            </WkDialog>
+        </>
     )
 }

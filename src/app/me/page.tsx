@@ -3,6 +3,7 @@ import '@/design/wk-plaza.css'
 import '@/design/wk-me.css'
 import { redirect } from 'next/navigation'
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import MeProjects from '@/components/wk/me-projects'
 import AccountPanel from '@/components/wk/account-panel'
 import { WkContainer, WkPageHead, WkRoot } from '@/design'
@@ -59,7 +60,12 @@ export default async function MePage() {
             <WkContainer>
                 <WkPageHead
                     title="我的工程"
-                    sub="点标题进分享页；「编辑」里可改标题 / 简介 / 标签 / 有效期，以及换码 / 换源 / 保护 / 删除。"
+                    sub={`共 ${projects.length} 个工程${expiredCount > 0 ? ` · ${expiredCount} 个已过期` : ''}`}
+                    actions={
+                        <Link href="/upload" className="wk-btn wk-btn--primary">
+                            上传工程
+                        </Link>
+                    }
                 />
 
                 <div className="wk-me-layout" style={{ marginTop: 20 }}>

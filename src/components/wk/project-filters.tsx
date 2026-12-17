@@ -45,7 +45,7 @@ export default function ProjectFilters({
     }
 
     return (
-        <div className="wk-toolbar" data-pending={isPending} style={{ gap: 8 }}>
+        <div className="wk-toolbar-card" data-pending={isPending} style={{ gap: 8 }}>
             <form
                 onSubmit={(event) => {
                     event.preventDefault()

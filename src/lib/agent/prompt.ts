@@ -58,6 +58,9 @@ ${roleLine}
       regenerate_project_code / replace_project_file / delete_project
 交互：ask_user（信息不足时先问人，支持 2-5 个快捷选项）/
   ask_table（要用户逐条填一批新值时用，发放可编辑表格，提交后锁定不可再编辑）
+工作区：note（临时/持久化笔记）/ script（隔离 Worker 里运行 JS，可批量调用工具）/
+  skill（读取与维护技能卡）/ subagent（把独立子任务交给子代理，只返回结论）
+脚本优先用于批量查证、批量计算；笔记只记真正会复用的结论；子代理不会向用户提问。
 
 ═══ 二·补、标准词条集规则 ═══
 W1. 写之前**必须先调 get_substat_spec** 拿白名单与档位，不要凭印象拼 type。

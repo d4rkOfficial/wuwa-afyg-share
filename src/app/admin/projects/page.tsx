@@ -43,7 +43,7 @@ export default async function AdminProjectsPage() {
     return (
         <WkRoot>
             <WkContainer>
-                <WkPageHead title="工程管理" sub="管理员可改名、调整过期时间、保护或删除任意用户的分享工程。" />
+                <WkPageHead title="工程管理" sub="管理全部用户分享的工程" />
                 <div style={{ marginTop: 16 }}>
                     <AdminProjects />
                 </div>

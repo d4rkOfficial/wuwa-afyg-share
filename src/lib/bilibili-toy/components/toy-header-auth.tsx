@@ -7,8 +7,7 @@ import { getToyIdentity, type ToyIdentity } from '@/lib/bilibili-toy/toy-auth'
 
 /**
  * @desc header 认证区（B站 Toy 身份感知）：
- *   有 B站 身份 → 显示可点击的头像（进入个人主页）+「上传工程」按钮（进入上传引导），并隐藏邮箱/GH 登录入口；
- *   无身份 → 渲染原登录按钮（非 Toy 环境界面不变）。
+ *   有 B站 身份 → 头像进入个人主页；无身份 → 登录入口。
  */
 export default function ToyHeaderAuth() {
     const [identity, setIdentity] = useState<ToyIdentity | null>(null)
@@ -22,38 +21,18 @@ export default function ToyHeaderAuth() {
 
     if (identity) {
         return (
-            <>
-                <Link
-                    href="/upload"
-                    aria-label="上传工程"
-                    title="上传工程（需登录工坊）"
-                    className="inline-flex size-9 shrink-0 items-center justify-center gap-1.5 rounded-sm whitespace-nowrap border border-(--wk-line) bg-(--wk-fg) text-sm font-black tracking-tight text-(--wk-bg) transition-colors hover:bg-(--wk-s1) hover:text-(--wk-fg) md:w-auto md:px-3"
-                >
-                    <Icon icon="mdi:plus" className="size-4 shrink-0" />
-                    <span className="hidden md:inline">上传工程</span>
-                </Link>
-                <Link
-                    href="/me"
-                    title={`B站 身份：${identity.nickname}（进入个人主页）`}
-                    className="inline-flex size-9 shrink-0 items-center justify-center gap-1.5 rounded-sm px-1 transition-colors hover:bg-(--wk-s2)"
-                >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={identity.avatar} alt="" referrerPolicy="no-referrer" className="size-6 shrink-0 rounded-sm" />
-                    <span className="hidden max-w-28 truncate text-sm text-(--wk-fg-3) 2xl:inline">
-                        {identity.nickname}
-                    </span>
-                </Link>
-            </>
+            <Link href="/me" title={`B站 身份：${identity.nickname}（进入个人主页）`} className="wk-toplink">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={identity.avatar} alt="" referrerPolicy="no-referrer" className="wk-toplink-avatar" />
+                <span className="wk-toplink-label">我的</span>
+            </Link>
         )
     }
 
-    // 登录入口：无底色，仅文字 + hover 实色底，弱化为顶栏的一个普通导航项
     return (
-        <Link
-            href="/login"
-            className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-sm px-3 text-sm font-black tracking-tight whitespace-nowrap text-(--wk-fg) transition-colors hover:bg-(--wk-s2)"
-        >
-            登录
+        <Link href="/login" className="wk-toplink">
+            <Icon icon="mdi:login-variant" className="wk-nav-icon" aria-hidden="true" />
+            <span>登录</span>
         </Link>
     )
 }
