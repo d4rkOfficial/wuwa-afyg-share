@@ -1,11 +1,10 @@
 'use client'
 
-// 顶栏下拉：管理员的「管理」入口与窄屏「菜单」
-import { useEffect, useRef, useState } from 'react'
+// 顶栏菜单与链接弹窗：窄屏、管理入口都用居中弹窗，不用下拉与底部抽屉。
+import { useState } from 'react'
 import Link from 'next/link'
 import { Icon } from '@iconify/react'
-import { WkButton, WkIconButton } from '@/design'
-import { isImeComposing } from '@/lib/keyboard'
+import { WkButton, WkDialog } from '@/design'
 
 export interface WkTopbarMenuItem {
     key: string
@@ -19,7 +18,8 @@ export default function WkTopbarMenu({
     items,
     icon,
     size = 'md',
-    iconOnly = false
+    iconOnly = false,
+    variant = 'quiet'
 }: {
     label: string
     items: ReadonlyArray<WkTopbarMenuItem>
@@ -27,73 +27,68 @@ export default function WkTopbarMenu({
     size?: 'md' | 'sm'
     /** 只显示图标（label 降为 aria-label / title） */
     iconOnly?: boolean
+    variant?: 'outline' | 'quiet'
 }) {
     const [open, setOpen] = useState(false)
-    const wrapRef = useRef<HTMLDivElement>(null)
-
-    useEffect(() => {
-        if (!open) return
-        function onDown(event: MouseEvent) {
-            if (wrapRef.current?.contains(event.target as Node)) return
-            setOpen(false)
-        }
-        function onKey(event: KeyboardEvent) {
-            if (isImeComposing(event)) return
-            if (event.key === 'Escape') setOpen(false)
-        }
-        document.addEventListener('mousedown', onDown)
-        document.addEventListener('keydown', onKey)
-        return () => {
-            document.removeEventListener('mousedown', onDown)
-            document.removeEventListener('keydown', onKey)
-        }
-    }, [open])
 
     if (items.length === 0) return null
 
-    const toggle = () => setOpen((value) => !value)
-
     return (
-        <div className="wk-pop" ref={wrapRef}>
+        <>
             {iconOnly ? (
-                <WkIconButton
-                    label={label}
+                <WkButton
+                    type="button"
                     size={size}
-                    variant="quiet"
-                    aria-haspopup="menu"
+                    variant={variant}
+                    iconOnly
+                    aria-label={label}
+                    title={label}
+                    aria-haspopup="dialog"
                     aria-expanded={open}
-                    onClick={toggle}
+                    onClick={() => setOpen(true)}
                 >
-                    {icon && <Icon icon={icon} className="wk-nav-icon" />}
-                </WkIconButton>
+                    {icon && <Icon icon={icon} className="wk-nav-icon" aria-hidden="true" />}
+                </WkButton>
             ) : (
                 <WkButton
+                    type="button"
                     size={size}
-                    variant="quiet"
-                    aria-haspopup="menu"
+                    variant={variant}
+                    aria-haspopup="dialog"
                     aria-expanded={open}
-                    leading={icon ? <Icon icon={icon} className="wk-nav-icon" /> : undefined}
-                    onClick={toggle}
+                    leading={icon ? <Icon icon={icon} className="wk-nav-icon" aria-hidden="true" /> : undefined}
+                    onClick={() => setOpen(true)}
                 >
                     {label}
                 </WkButton>
             )}
-            {open && (
-                <div className="wk-pop-panel wk-pop-panel--menu" role="menu">
+
+            <WkDialog
+                open={open}
+                onClose={() => setOpen(false)}
+                title={label}
+                width={420}
+                footer={
+                    <WkButton variant="quiet" size="sm" onClick={() => setOpen(false)}>
+                        关闭
+                    </WkButton>
+                }
+            >
+                <nav className="wk-menu-links" aria-label={label}>
                     {items.map((item) => (
                         <Link
                             key={item.key}
                             href={item.href}
-                            role="menuitem"
-                            className="wk-menu-item wk-menu-link"
+                            className="wk-menu-link-row"
                             onClick={() => setOpen(false)}
                         >
-                            {item.icon && <Icon icon={item.icon} className="wk-nav-icon" />}
-                            {item.label}
+                            {item.icon && <Icon icon={item.icon} className="wk-nav-icon" aria-hidden="true" />}
+                            <span>{item.label}</span>
+                            <Icon icon="mdi:chevron-right" className="wk-menu-link-arrow" aria-hidden="true" />
                         </Link>
                     ))}
-                </div>
-            )}
-        </div>
+                </nav>
+            </WkDialog>
+        </>
     )
 }

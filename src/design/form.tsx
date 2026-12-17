@@ -2,7 +2,7 @@
 
 // 设计系统 v2 · 表单
 // 硬规则 H2：控件与按钮同高（36）；标签在上、控件在下，标签 12px（H1）
-import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
+import type { InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from 'react'
 import { useId } from 'react'
 import { cn } from './cn'
 
@@ -42,14 +42,6 @@ export function WkInput({ className, ...rest }: InputHTMLAttributes<HTMLInputEle
 
 export function WkTextarea({ className, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
     return <textarea className={cn('wk-textarea', className)} {...rest} />
-}
-
-export function WkSelect({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
-    return (
-        <select className={cn('wk-select', className)} {...rest}>
-            {children}
-        </select>
-    )
 }
 
 /** @desc 开关：role=switch + aria-checked，键盘可切换 */

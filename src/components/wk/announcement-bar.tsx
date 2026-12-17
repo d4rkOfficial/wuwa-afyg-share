@@ -94,7 +94,7 @@ export default function AnnouncementBar({
         <>
             <div
                 className="wk-card"
-                style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px' }}
+                style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, padding: '10px 14px' }}
             >
                 <WkBadge tone="accent">公告</WkBadge>
                 <span

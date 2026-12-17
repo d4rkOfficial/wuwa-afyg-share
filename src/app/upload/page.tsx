@@ -25,7 +25,7 @@ export default async function UploadPage() {
     return (
         <WkRoot>
             <WkContainer className="wk-upload-page">
-                <WkPageHead title="上传工程" sub="选择工具箱导出的 .json，填好分享信息后发布。" />
+                <WkPageHead title="上传工程" sub="选择工具箱导出的 .json，填写分享信息后发布。" />
                 <div className="wk-upload-body">
                     <UploadForm elements={await getCharElements()} />
                 </div>

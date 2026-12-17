@@ -45,10 +45,11 @@ export default function LauncherPage() {
             <WkContainer>
                 <div style={{ display: 'grid', gap: 40, maxWidth: 860 }}>
                     {/* 刊头 */}
-                    <header style={{ display: 'grid', gap: 12, paddingBottom: 24, borderBottom: '1px solid var(--wk-line)' }}>
-                        <h1 style={{ fontSize: 'var(--wk-t-display)' }}>椰果工具箱启动器</h1>
+                    <header style={{ display: 'grid', gap: 12, paddingTop: 8 }}>
+                        <span className="wk-hero-kicker" style={{ justifySelf: 'start' }}>桌面端启动器</span>
+                        <h1 style={{ fontSize: 'var(--wk-t-display)', lineHeight: 1.15 }}>椰果工具箱启动器</h1>
                         <p style={{ maxWidth: 680, lineHeight: 1.75, color: 'var(--wk-fg-2)' }}>
-                            断网使用椰果工具箱、支持自定义插件。
+                            断网使用椰果工具箱，支持自定义插件。
                         </p>
                     </header>
 
@@ -63,7 +64,7 @@ export default function LauncherPage() {
                             }}
                         >
                             {SCREENSHOTS.map((shot) => (
-                                <figure key={shot.src} style={{ display: 'grid', gap: 10, margin: 0 }}>
+                                <figure key={shot.src} className="wk-card wk-card-pad" style={{ display: 'grid', gap: 10, margin: 0 }}>
                                     {/* eslint-disable-next-line @next/next/no-img-element -- 静态截图，直接用原生 img 以避开 Workers 上的图片优化 */}
                                     <img
                                         src={shot.src}
@@ -73,8 +74,7 @@ export default function LauncherPage() {
                                             display: 'block',
                                             width: '100%',
                                             height: 'auto',
-                                            // 圆角已烘进 PNG，阴影跟着 alpha 走，缩放也不会露出直角
-                                            filter: 'drop-shadow(0 6px 18px rgba(0, 0, 0, 0.28))'
+                                            borderRadius: 'var(--wk-r-1)'
                                         }}
                                     />
                                     <figcaption className="wk-meta" style={{ textAlign: 'center' }}>

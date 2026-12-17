@@ -29,6 +29,10 @@ export interface RunAgentOptions {
     onMessages: (messages: ChatMessage[]) => void
     onStatus?: (status: TaskStatus, error?: string) => void
     signal?: AbortSignal
+    /** @desc 工具轮次上限（来自当前 AI 配置文件；省略时不限制） */
+    maxRounds?: number
+    maxOutputTokens?: number
+    headers?: Record<string, string>
     /**
      * @desc 每轮请求前调用：调用方可以在这里按上下文用量压缩历史
      *  （返回压缩后的消息序列；返回原样就是不动）。
@@ -77,6 +81,9 @@ export async function runAgent(options: RunAgentOptions): Promise<{ content: str
 
     for (let round = 1; ; round++) {
         if (signal?.aborted) throw new AiClientError('已停止', 'aborted')
+        if (options.maxRounds && round > options.maxRounds) {
+            throw new AiClientError(`已达到工具轮次上限（${options.maxRounds}）`, 'max-rounds')
+        }
         // 自动压缩钩子：每轮开始前都可能把历史压成摘要（上下文将满时）
         if (options.beforeRound) {
             const compacted = await options.beforeRound(messages)
@@ -94,6 +101,8 @@ export async function runAgent(options: RunAgentOptions): Promise<{ content: str
             baseUrl: options.baseUrl,
             model: options.model,
             direct: options.direct,
+            maxOutputTokens: options.maxOutputTokens,
+            headers: options.headers,
             signal,
             onDelta: (delta) => {
                 if (delta.content) {

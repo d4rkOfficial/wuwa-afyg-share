@@ -1,0 +1,547 @@
+/* 现代界面补充层：全局加载，放在 wk.css 之后。
+   这里只放新布局与共用卡片样式，页面私有样式仍留在各自文件。 */
+
+/* ── 顶栏 ──────────────────────────────────────────────────────────────── */
+.wk-topbar-in--modern {
+    gap: 8px;
+    max-width: 1280px;
+    padding-inline: 16px;
+}
+
+.wk-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-right: 0;
+    font-family: var(--wk-font-display);
+    font-size: var(--wk-t-lead);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+}
+
+.wk-brand-logo {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    border-radius: 8px;
+}
+
+.wk-topbar-nav,
+.wk-topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+}
+
+.wk-toplink {
+    display: inline-flex;
+    height: var(--wk-h-sm);
+    align-items: center;
+    gap: 6px;
+    padding: 0 10px;
+    border-radius: var(--wk-r-1);
+    color: var(--wk-fg-2);
+    font-size: var(--wk-t-body);
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+
+.wk-toplink:hover {
+    background: var(--wk-s2);
+    color: var(--wk-fg);
+    text-decoration: none;
+}
+
+.wk-toplink-avatar {
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    object-fit: cover;
+}
+
+.wk-topbar-menu {
+    display: none;
+}
+
+.wk-lock-trigger {
+    position: relative;
+    display: inline-flex;
+}
+
+@media (max-width: 899px) {
+    .wk-topbar-nav {
+        display: none;
+    }
+
+    .wk-topbar-menu {
+        display: inline-flex;
+    }
+
+    .wk-topbar-in--modern {
+        padding-inline: 12px;
+    }
+}
+
+/* 菜单与编辑锁弹窗内的列表行 */
+.wk-menu-links {
+    display: grid;
+    gap: 4px;
+}
+
+.wk-menu-link-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 8px 10px;
+    border-radius: var(--wk-r-1);
+    color: var(--wk-fg);
+    text-decoration: none;
+    transition: background-color 120ms ease-out;
+}
+
+.wk-menu-link-row:hover {
+    background: var(--wk-s2);
+    text-decoration: none;
+}
+
+.wk-menu-link-arrow {
+    margin-left: auto;
+    width: 16px;
+    height: 16px;
+    color: var(--wk-fg-3);
+}
+
+.wk-lock-list {
+    display: grid;
+    gap: 8px;
+}
+
+.wk-lock-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    border: 1px solid var(--wk-line);
+    border-radius: var(--wk-r-2);
+    background: var(--wk-s1);
+}
+
+.wk-lock-row-main {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    gap: 2px;
+}
+
+.wk-lock-row-title {
+    color: var(--wk-fg);
+    font-weight: 600;
+}
+
+/* ── 页面标题与通用卡片工具栏 ──────────────────────────────────────────── */
+.wk-page-head {
+    padding: 24px 0 16px;
+    border-bottom: 0;
+}
+
+.wk-toolbar-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid var(--wk-card-line);
+    border-radius: var(--wk-r-2);
+    background: var(--wk-s1);
+    box-shadow: var(--wk-elev-1), var(--wk-inset-2);
+}
+
+.wk-entity-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 12px;
+}
+
+.wk-entity-card {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid var(--wk-card-line);
+    border-radius: var(--wk-r-2);
+    background: var(--wk-s1);
+    color: var(--wk-fg);
+    text-align: left;
+    cursor: pointer;
+    box-shadow: var(--wk-elev-1), var(--wk-inset-2);
+    transition: border-color 140ms ease-out, background-color 140ms ease-out;
+}
+
+.wk-entity-card:hover {
+    border-color: var(--wk-ctrl-line);
+    background: var(--wk-s2);
+}
+
+.wk-entity-card[data-active='true'] {
+    border-color: var(--wk-accent);
+}
+
+.wk-entity-card-main {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    gap: 2px;
+}
+
+.wk-entity-card-name {
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wk-entity-card-meta {
+    overflow: hidden;
+    color: var(--wk-fg-3);
+    font-size: var(--wk-t-meta);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ── 落地页 ─────────────────────────────────────────────────────────────── */
+.wk-home-hero {
+    position: relative;
+    display: grid;
+    min-height: calc(100dvh - var(--wk-topbar-h) - 1px);
+    place-items: center;
+    overflow: hidden;
+    padding: 56px 16px;
+    isolation: isolate;
+    background:
+        radial-gradient(60% 55% at 50% 35%, color-mix(in srgb, var(--wk-accent) 10%, transparent), transparent 72%),
+        linear-gradient(180deg, var(--wk-bg), var(--wk-bg));
+}
+
+.wk-hero-art {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 0;
+    width: min(36vw, 460px);
+    height: 100%;
+    object-fit: contain;
+    object-position: bottom center;
+    pointer-events: none;
+    user-select: none;
+    opacity: 0.95;
+    filter: drop-shadow(0 18px 30px color-mix(in srgb, var(--wk-fg) 18%, transparent));
+}
+
+.wk-hero-art--left {
+    left: -2%;
+}
+
+.wk-hero-art--right {
+    right: -2%;
+}
+
+.wk-hero-fade {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background:
+        linear-gradient(90deg, var(--wk-bg) 0%, transparent 22%, transparent 78%, var(--wk-bg) 100%),
+        linear-gradient(180deg, transparent 55%, var(--wk-bg) 100%);
+}
+
+.wk-hero-content {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    width: min(720px, 100%);
+    justify-items: center;
+    gap: 20px;
+    text-align: center;
+}
+
+.wk-hero-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border: 1px solid color-mix(in srgb, var(--wk-accent) 34%, var(--wk-line));
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--wk-accent) 8%, var(--wk-s1));
+    color: var(--wk-accent-text);
+    font-size: var(--wk-t-meta);
+    letter-spacing: 0.08em;
+}
+
+.wk-hero-title {
+    margin: 0;
+    color: var(--wk-fg);
+    font-family: var(--wk-font-display);
+    font-size: clamp(56px, 11vw, 128px);
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0.06em;
+    text-shadow: 0 2px 0 color-mix(in srgb, var(--wk-bg) 70%, transparent);
+}
+
+.wk-hero-sub {
+    max-width: 520px;
+    color: var(--wk-fg-2);
+    font-size: var(--wk-t-lead);
+    line-height: 1.7;
+}
+
+.wk-hero-actions {
+    display: grid;
+    width: min(680px, 100%);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 4px;
+}
+
+.wk-hero-action {
+    display: grid;
+    min-width: 0;
+    justify-items: center;
+    gap: 10px;
+    padding: 18px 12px;
+    border: 1px solid var(--wk-card-line);
+    border-radius: var(--wk-r-2);
+    background: color-mix(in srgb, var(--wk-s1) 88%, transparent);
+    color: var(--wk-fg);
+    font-size: var(--wk-t-body);
+    font-weight: 600;
+    text-decoration: none;
+    backdrop-filter: blur(10px);
+    box-shadow: var(--wk-elev-1), var(--wk-inset-2);
+    transition: transform 160ms ease-out, border-color 160ms ease-out, background-color 160ms ease-out;
+}
+
+.wk-hero-action:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--wk-accent) 52%, var(--wk-card-line));
+    background: var(--wk-s1);
+    text-decoration: none;
+}
+
+.wk-hero-action-icon {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+    border-radius: var(--wk-r-1);
+    background: color-mix(in srgb, var(--wk-accent) 13%, var(--wk-s2));
+    color: var(--wk-accent-text);
+}
+
+.wk-hero-action-icon svg {
+    width: 22px;
+    height: 22px;
+}
+
+.wk-hero-plaza-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--wk-fg-3);
+    font-size: var(--wk-t-meta);
+    text-decoration: none;
+}
+
+.wk-hero-plaza-link:hover {
+    color: var(--wk-accent-text);
+    text-decoration: none;
+}
+
+.wk-hero-plaza-link svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+}
+
+.wk-plaza-section {
+    padding-top: 48px;
+    padding-bottom: 32px;
+}
+
+@media (max-width: 767px) {
+    .wk-home-hero {
+        min-height: auto;
+        padding: 48px 16px 40px;
+    }
+
+    /* 竖屏只留一个立绘，作为内容背后的淡色背景，保证文字与按钮清晰可点 */
+    .wk-hero-art--left {
+        display: none;
+    }
+
+    .wk-hero-art--right {
+        right: -24%;
+        width: 86vw;
+        opacity: 0.4;
+        object-position: bottom center;
+    }
+
+    .wk-hero-fade {
+        background: linear-gradient(180deg, color-mix(in srgb, var(--wk-bg) 55%, transparent), var(--wk-bg) 90%);
+    }
+
+    .wk-hero-title {
+        font-size: clamp(52px, 18vw, 92px);
+    }
+
+    .wk-hero-actions {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .wk-hero-action {
+        padding: 14px 10px;
+    }
+
+    .wk-plaza-section {
+        padding-top: 32px;
+    }
+}
+
+@media (max-width: 420px) {
+    .wk-hero-sub {
+        font-size: var(--wk-t-body);
+    }
+
+    .wk-hero-action {
+        font-size: var(--wk-t-meta);
+    }
+}
+
+/* ── 编辑工作台返回条（三大编辑页共用）────────────────────────────────── */
+.wk-edit-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--wk-line);
+    background: var(--wk-s1);
+}
+
+.wk-edit-top-title {
+    color: var(--wk-fg);
+    font-size: var(--wk-t-lead);
+    font-weight: 600;
+}
+
+.wk-edit-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--wk-fg-2);
+    font-size: var(--wk-t-meta);
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.wk-edit-back:hover {
+    color: var(--wk-accent-text);
+    text-decoration: none;
+}
+
+/* ── 让窄屏弹窗与卡片内容不产生横向滚动 ──────────────────────────────── */
+@media (max-width: 767px) {
+    .wk-container {
+        padding: 16px 12px 32px;
+    }
+
+    .wk-panel,
+    .wk-toolbar-card,
+    .wk-card {
+        max-width: 100%;
+    }
+
+    .wk-toaster {
+        right: 12px;
+        bottom: 12px;
+        width: calc(100vw - 24px);
+    }
+}
+
+/* ── 登录与纠错引导 ────────────────────────────────────────────────────── */
+.wk-login-wrap {
+    display: grid;
+    width: min(440px, 100%);
+    margin: 0 auto;
+    gap: 16px;
+    padding: 32px 0 48px;
+}
+
+.wk-login-head {
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    text-align: center;
+}
+
+.wk-login-logo {
+    display: grid;
+    width: 56px;
+    height: 56px;
+    place-items: center;
+    border: 1px solid var(--wk-card-line);
+    border-radius: var(--wk-r-2);
+    background: var(--wk-s1);
+    color: var(--wk-accent-text);
+    box-shadow: var(--wk-elev-1), var(--wk-inset-2);
+}
+
+.wk-login-logo svg,
+.wk-login-logo img {
+    width: 32px;
+    height: 32px;
+    object-fit: contain;
+}
+
+.wk-login-guide {
+    max-width: 360px;
+    color: var(--wk-fg-2);
+    line-height: 1.7;
+}
+
+.wk-correction-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 12px 14px;
+    border: 1px solid color-mix(in srgb, var(--wk-accent) 36%, var(--wk-line));
+    border-radius: var(--wk-r-2);
+    background: color-mix(in srgb, var(--wk-accent) 8%, var(--wk-s1));
+    color: var(--wk-fg-2);
+    font-size: var(--wk-t-meta);
+    line-height: 1.6;
+}
+
+.wk-menu-link-row {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    font-family: inherit;
+    font-size: var(--wk-t-body);
+    text-align: left;
+    cursor: pointer;
+}
+
+.wk-menu-danger {
+    color: var(--wk-danger);
+}
+
+.wk-toplink-label {
+    white-space: nowrap;
+}

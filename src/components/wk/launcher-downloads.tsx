@@ -121,6 +121,7 @@ export default function LauncherDownloads() {
                             key={file.key}
                             href={file.href}
                             className="wk-card wk-card-pad wk-dl-card"
+                            data-recommended={recommended}
                             style={{
                                 display: 'block',
                                 color: 'var(--wk-fg)',

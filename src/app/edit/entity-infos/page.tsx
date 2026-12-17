@@ -4,6 +4,8 @@ import '@/design/wk-editor.css'
 import '@/design/wk-entity-info.css'
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
+import Link from 'next/link'
+import { Icon } from '@iconify/react'
 import EntityInfoEditor, { type EntityInfoOverrideRow } from '@/components/admin/entity-info-editor'
 import { WkContainer, WkRoot } from '@/design'
 import { getViewerLocks, isScopeUnlocked } from '@/lib/edit-locks'
@@ -113,6 +115,14 @@ export default async function EditEntityInfosPage({
         /* 工作台整页不滚：只有左侧列表和右侧编辑区内部滚动 */
         <WkRoot className="wk-workbench">
             <WkContainer className="wk-workbench-in">
+                <div className="wk-edit-top">
+                    <Link href="/entity-infos" className="wk-edit-back">
+                        <Icon icon="mdi:chevron-left" className="wk-nav-icon" aria-hidden="true" />
+                        实体信息
+                    </Link>
+                    <span className="wk-edit-top-title">{isAdmin ? '实体信息管理' : '实体信息编辑'}</span>
+                    {(initial.name || initial.entity) && <span className="wk-badge wk-badge--accent">工具箱纠错</span>}
+                </div>
                 <div className="wk-workbench-body">
                     <EntityInfoEditor
                         lists={lists}

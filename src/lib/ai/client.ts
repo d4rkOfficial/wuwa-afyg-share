@@ -112,6 +112,8 @@ export interface StreamOptions {
     direct?: boolean
     /** @desc 单次请求的最大输出 token（缺省用内置默认值） */
     maxOutputTokens?: number
+    /** @desc 自定义请求头（来自当前 AI 配置文件） */
+    headers?: Record<string, string>
 }
 
 /** @desc 响应是否因输出 token 上限被截断（`length` = Chat Completions 的标准值） */
@@ -166,13 +168,14 @@ export async function chatCompletionStream(
             res = await fetch('/api/ai/stream', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ baseUrl: base, apiKey, body }),
+                body: JSON.stringify({ baseUrl: base, apiKey, body, headers: options.headers ?? {} }),
                 signal
             })
         } else {
             res = await fetch(`${base}/chat/completions`, {
                 method: 'POST',
                 headers: {
+                    ...(options.headers ?? {}),
                     'Content-Type': 'application/json',
                     Authorization: `Bearer ${apiKey}`
                 },

@@ -44,3 +44,19 @@ export function getEntityIcons(): Promise<EntityIconMaps> {
 export async function getAvatarIcons(): Promise<Record<string, string>> {
     return (await getEntityIcons()).character
 }
+
+let portraitPending: Promise<Record<string, string>> | null = null
+
+/** @desc 角色立绘表（主页落地页左右立绘用；失败不缓存，下次重试） */
+export function getCharacterPortraits(): Promise<Record<string, string>> {
+    if (!portraitPending) {
+        const provider = getProvider()
+        portraitPending = provider
+            .getCharacterPortraits()
+            .catch(() => {
+                portraitPending = null
+                return {}
+            })
+    }
+    return portraitPending
+}

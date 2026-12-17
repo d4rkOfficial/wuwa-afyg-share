@@ -1,6 +1,6 @@
 // 设计系统 v2 出口：业务代码只从这里 import，别直接引用具体文件
 export { Button, IconButton, type ButtonProps } from '@/ui/button'
-export { Field, Input, Textarea, Select, Switch, Segmented, type SegmentedOption } from '@/ui/form'
+export { Field, Input, Textarea, Switch, Segmented, type SegmentedOption } from '@/ui/form'
 export {
     Badge,
     Card,

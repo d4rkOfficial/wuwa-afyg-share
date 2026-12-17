@@ -18,10 +18,21 @@
     width: min(440px, 100%);
     flex-direction: column;
     overflow: hidden;
-    border: 1px solid var(--wk-line);
+    border: 1px solid var(--wk-card-line);
     border-radius: var(--wk-r-2);
     background: var(--wk-s3);
     box-shadow: var(--wk-elev-2);
+}
+
+@media (max-width: 767px) {
+    .wk-mask {
+        padding: 12px;
+    }
+
+    .wk-dialog {
+        width: min(440px, calc(100vw - 24px)) !important;
+        max-height: calc(100dvh - 24px);
+    }
 }
 
 .wk-dialog-head {
@@ -196,8 +207,7 @@
     color: var(--wk-accent-text);
 }
 
-/* ── 窄屏弹窗式下拉：移动端把浮层下拉改成底部弹窗，保证功能可点 ─────────── */
-/* 触发按钮不动，选项面板在窄屏用固定定位的整宽抽屉 + 遮罩；宽屏仍走原来的浮层定位。 */
+/* ── 窄屏弹窗式下拉：移动端把浮层下拉改成居中弹窗，不用底部抽屉 ─────────── */
 .wk-sheet-mask {
     display: none;
 }
@@ -210,20 +220,18 @@
     .wk-dd-panel,
     .wk-sheet-panel {
         position: fixed !important;
-        left: 0 !important;
-        right: 0 !important;
-        bottom: 0 !important;
-        top: auto !important;
-        width: 100% !important;
+        left: 50% !important;
+        top: 50% !important;
+        right: auto !important;
+        bottom: auto !important;
+        width: min(420px, calc(100vw - 32px)) !important;
         max-width: none !important;
-        max-height: 70dvh !important;
-        border-radius: var(--wk-r-2) var(--wk-r-2) 0 0;
-        border-bottom: 0;
+        max-height: 80dvh !important;
+        transform: translate(-50%, -50%);
+        border: 1px solid var(--wk-card-line) !important;
+        border-radius: var(--wk-r-2);
         z-index: 81 !important;
         background: var(--wk-s3) !important;
-        border-color: var(--wk-card-line) !important;
-        /* 弹窗自带安全区内边距，刘海屏不会被Home条挡住 */
-        padding-bottom: max(12px, env(safe-area-inset-bottom));
     }
 
     .wk-dd-option,

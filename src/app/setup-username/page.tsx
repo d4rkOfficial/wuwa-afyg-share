@@ -40,12 +40,10 @@ export default async function SetupUsernamePage({
     return (
         <WkRoot>
             <WkContainer>
-                <div style={{ maxWidth: 420, margin: '0 auto', paddingTop: 24, display: 'grid', gap: 24 }}>
-                    <header style={{ textAlign: 'center' }}>
+                <div className="wk-login-wrap">
+                    <header className="wk-login-head">
                         <h1 style={{ fontSize: 'var(--wk-t-page)' }}>设置用户名</h1>
-                        <p className="wk-meta" style={{ marginTop: 6 }}>
-                            这是你在广场上展示的名字，设置后即可开始分享
-                        </p>
+                        <p className="wk-meta">这是你在广场上展示的名字</p>
                     </header>
                     <div className="wk-card wk-card-pad">
                         <SetupUsernameForm redirectTo={redirectTo} exampleUsername={await sampleUsername()} />

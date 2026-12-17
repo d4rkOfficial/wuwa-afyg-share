@@ -9,6 +9,7 @@ import type { ReactNode } from 'react'
 import { cn } from './cn'
 import { WkButton } from './button'
 import { isImeComposing } from '@/lib/keyboard'
+import { useIsMobile } from '@/lib/use-mobile'
 
 const FOCUSABLE =
     'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
@@ -191,6 +192,7 @@ export function WkMenu({
     align?: 'start' | 'end'
 }) {
     const ref = useRef<HTMLDivElement>(null)
+    const isMobile = useIsMobile()
 
     useEffect(() => {
         const frame = requestAnimationFrame(() => {
@@ -232,6 +234,29 @@ export function WkMenu({
         const next = event.key === 'ArrowDown' ? (index + 1) % buttons.length : (index - 1 + buttons.length) % buttons.length
         buttons[next]?.focus()
     }, [onClose])
+
+    if (isMobile) {
+        return (
+            <WkDialog open onClose={onClose} title="操作" width={360}>
+                <div className="wk-menu-links">
+                    {items.map((item) => (
+                        <button
+                            key={item.key}
+                            type="button"
+                            className={cn('wk-menu-link-row', item.danger && 'wk-menu-danger')}
+                            disabled={item.disabled}
+                            onClick={() => {
+                                onClose()
+                                item.onSelect()
+                            }}
+                        >
+                            {item.label}
+                        </button>
+                    ))}
+                </div>
+            </WkDialog>
+        )
+    }
 
     return (
         <div

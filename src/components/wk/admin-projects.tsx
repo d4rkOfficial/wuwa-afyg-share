@@ -209,7 +209,7 @@ export default function AdminProjects() {
                 <span className="wk-meta">共 {total} 个</span>
             </WkToolbar>
 
-            <div style={{ overflowX: 'auto' }}>
+            <div className="wk-card" style={{ overflowX: 'auto', padding: '4px 12px' }}>
                 <div style={{ minWidth: 760 }}>
                     <div
                         className="wk-rows"

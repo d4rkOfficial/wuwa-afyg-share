@@ -85,7 +85,8 @@ void usedClasses
 
 // layout 的依赖图 = 全局可用（含 wk.css）
 const layoutGraph = await graph(join(SRC, 'app', 'layout.tsx').replace(/\\/g, '/'))
-const globalCss = new Set(['wk.css'])
+// globals.css 用 CSS @import 内联了核心层与补充层，二者对所有路由全局可用
+const globalCss = new Set(['wk.css', 'wk-modern.css'])
 
 const routePages = allFiles.filter((f) => f.startsWith(join(SRC, 'app').replace(/\\/g, '/')) && /\.(tsx|ts)$/.test(f) && /(page|loading|not-found)\.(tsx|ts)$/.test(f))
 

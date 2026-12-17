@@ -792,3 +792,118 @@
         display: none;
     }
 }
+
+/* ── 实体信息展示页（只读）────────────────────────────────────────────── */
+.wk-ei-browser {
+    display: grid;
+    gap: 16px;
+    margin-top: 16px;
+}
+
+.wk-ei-browser-toolbar {
+    margin-bottom: 2px;
+}
+
+.wk-ei-dialog-title {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.wk-ei-detail {
+    display: grid;
+    gap: 14px;
+}
+
+.wk-ei-detail-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.wk-ei-detail-section {
+    display: grid;
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid var(--wk-line);
+    border-radius: var(--wk-r-2);
+    background: var(--wk-s1);
+}
+
+.wk-ei-detail-section h3 {
+    font-size: var(--wk-t-body);
+    font-weight: 600;
+    color: var(--wk-fg);
+}
+
+.wk-ei-detail-section p {
+    margin: 0;
+    color: var(--wk-fg-2);
+    font-size: var(--wk-t-meta);
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+
+.wk-ei-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 8px;
+}
+
+.wk-ei-detail-grid > div {
+    display: grid;
+    gap: 2px;
+    padding: 10px;
+    border: 1px solid var(--wk-line);
+    border-radius: var(--wk-r-1);
+    background: var(--wk-s2);
+}
+
+.wk-ei-detail-grid span {
+    color: var(--wk-fg-3);
+    font-size: var(--wk-t-meta);
+}
+
+.wk-ei-detail-grid strong {
+    color: var(--wk-fg);
+    font-size: var(--wk-t-body);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.wk-ei-detail-fold {
+    border: 1px solid var(--wk-line);
+    border-radius: var(--wk-r-1);
+    padding: 8px 10px;
+    background: var(--wk-s2);
+}
+
+.wk-ei-detail-fold summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    color: var(--wk-fg);
+    font-size: var(--wk-t-meta);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.wk-ei-detail-fold p {
+    margin-top: 8px;
+}
+
+.wk-ei-detail-error {
+    display: grid;
+    justify-items: start;
+    gap: 8px;
+    color: var(--wk-danger);
+    font-size: var(--wk-t-meta);
+}
+
+@media (max-width: 767px) {
+    .wk-ei-browser-toolbar > * {
+        max-width: 100%;
+    }
+}

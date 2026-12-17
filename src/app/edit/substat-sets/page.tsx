@@ -2,6 +2,8 @@ import '@/design/wk-overlay.css'
 import '@/design/wk-editor.css'
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
+import Link from 'next/link'
+import { Icon } from '@iconify/react'
 // 旧内部组件（词条部位编辑器）仍依赖这份样式，只在本路由加载
 import SubstatEditor from '@/components/wk/substat-editor'
 import { WkContainer, WkRoot } from '@/design'
@@ -47,6 +49,13 @@ export default async function EditSubstatSetsPage() {
         /* 工作台整页不滚：高度锁在一屏内，只有编辑区内部滚动（标签栏钉顶、保存条钉底） */
         <WkRoot className="wk-workbench">
             <WkContainer className="wk-workbench-in">
+                <div className="wk-edit-top">
+                    <Link href="/substat-sets" className="wk-edit-back">
+                        <Icon icon="mdi:chevron-left" className="wk-nav-icon" aria-hidden="true" />
+                        标准词条集
+                    </Link>
+                    <span className="wk-edit-top-title">{isAdmin ? '标准词条集管理' : '标准词条集编辑'}</span>
+                </div>
                 <div className="wk-workbench-body">
                     <SubstatEditor
                         rows={rows}

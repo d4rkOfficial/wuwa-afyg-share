@@ -44,7 +44,7 @@ import type {
     BuffZoneCompareOp
 } from '@/lib/types/db'
 import { buffFolderName, buffLeafName, joinBuffPath } from '@/lib/buff-names'
-import { Button, Input, Segmented, Select, type SegmentedOption } from '@/ui'
+import { Button, Input, Segmented, type SegmentedOption } from '@/ui'
 import BuffRefModal from '@/components/admin/buff-ref-modal'
 
 function gcd(a: number, b: number): number {
@@ -935,38 +935,34 @@ export default function BuffEntityEditor({
                                                                 }
                                                                 ariaLabel="规则归属"
                                                             />
-                                                            <Select
+                                                            <WkDropdown
                                                                 value={rule.zone}
-                                                                onChange={(e) =>
+                                                                onChange={(value) =>
                                                                     patchRuleAt(index, {
-                                                                        zone: e.target.value as BuffZoneCompareId
+                                                                        zone: value as BuffZoneCompareId
                                                                     })
                                                                 }
-                                                                className="w-32"
-                                                                aria-label="面板属性"
-                                                            >
-                                                                {BUFF_ZONE_COMPARE_OPTIONS.map((option) => (
-                                                                    <option key={option.value} value={option.value}>
-                                                                        {option.label}
-                                                                    </option>
-                                                                ))}
-                                                            </Select>
-                                                            <Select
+                                                                width={150}
+                                                                ariaLabel="面板属性"
+                                                                options={BUFF_ZONE_COMPARE_OPTIONS.map((option) => ({
+                                                                    value: option.value,
+                                                                    label: option.label
+                                                                }))}
+                                                            />
+                                                            <WkDropdown
                                                                 value={rule.op}
-                                                                onChange={(e) =>
+                                                                onChange={(value) =>
                                                                     patchRuleAt(index, {
-                                                                        op: e.target.value as BuffZoneCompareOp
+                                                                        op: value as BuffZoneCompareOp
                                                                     })
                                                                 }
-                                                                className="w-16"
-                                                                aria-label="比较运算符"
-                                                            >
-                                                                {BUFF_ZONE_COMPARE_OPS.map((option) => (
-                                                                    <option key={option.value} value={option.value}>
-                                                                        {option.label}
-                                                                    </option>
-                                                                ))}
-                                                            </Select>
+                                                                width={84}
+                                                                ariaLabel="比较运算符"
+                                                                options={BUFF_ZONE_COMPARE_OPS.map((option) => ({
+                                                                    value: option.value,
+                                                                    label: option.label
+                                                                }))}
+                                                            />
                                                             <Input
                                                                 type="number"
                                                                 value={rule.value}

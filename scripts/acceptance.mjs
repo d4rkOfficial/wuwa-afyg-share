@@ -60,12 +60,12 @@ rows.push(result(5, '迁移代码里的半格间距', halfStep, '0', halfStep ==
 
 // ── 6/7 对比度（wk 令牌静态值）
 const wkTokens = await read('src/design/wk.css')
-const ctrlPaper = wkTokens.includes('--wk-ctrl-line: #8a8175')
-const ctrlInk = wkTokens.includes('--wk-ctrl-line: #787064')
-rows.push(result(6, '控件描边令牌（纸 3.74:1 / 墨 3.62:1）', ctrlPaper && ctrlInk, '≥ 3:1', ctrlPaper && ctrlInk))
-const solidPaper = wkTokens.includes('--wk-accent-solid: #9c3b45')
-const solidInk = wkTokens.includes('--wk-accent-solid: #a84a53')
-rows.push(result(7, '主按钮填充令牌（6.55:1 / 5.43:1）', solidPaper && solidInk, '≥ 4.5:1', solidPaper && solidInk))
+const ctrlPaper = wkTokens.includes('--wk-ctrl-line: #7b8f94')
+const ctrlInk = wkTokens.includes('--wk-ctrl-line: #5c7178')
+rows.push(result(6, '控件描边令牌（浅色 3.0:1 / 深色 3.05:1）', ctrlPaper && ctrlInk, '≥ 3:1', ctrlPaper && ctrlInk))
+const solidPaper = wkTokens.includes('--wk-accent-solid: #0f766e')
+const solidInk = wkTokens.includes('--wk-accent-solid: #147d72')
+rows.push(result(7, '主按钮填充令牌（5.47:1 / 4.99:1）', solidPaper && solidInk, '≥ 4.5:1', solidPaper && solidInk))
 
 // ── 8 焦点：迁移代码里不得出现 outline-none，且 .wk 有 focus-visible
 let outlineNone = 0

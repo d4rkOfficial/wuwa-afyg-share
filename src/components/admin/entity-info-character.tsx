@@ -4,7 +4,7 @@
 // 所有变更都在完整 CharacterInfo 上做不可变更新，绝不新增顶层字段。
 import { useState } from 'react'
 import { Icon } from '@iconify/react'
-import { WkBadge, WkButton, WkField, WkInput, WkSelect, WkTextarea } from '@/design'
+import { WkBadge, WkButton, WkDropdown, WkField, WkInput, WkTextarea } from '@/design'
 import { ELEMENT_ORDER, WEAPON_TYPES } from '@/lib/upstream/game-terms'
 import type { CharacterInfo, CharacterTag, SkillEntry } from '@/lib/upstream/types'
 import {
@@ -63,7 +63,7 @@ export default function EntityInfoCharacterEditor({
     function addTag() {
         const id = `custom-${Date.now().toString(36)}-${info.tags.length}`
         patch({
-            tags: [...info.tags, { id, name: '新标签', desc: '', color: '#c95762', icon: '' }]
+            tags: [...info.tags, { id, name: '新标签', desc: '', color: '#0f766e', icon: '' }]
         })
     }
 
@@ -175,46 +175,34 @@ export default function EntityInfoCharacterEditor({
                 }
             >
                 <WkField label="稀有度">
-                    <WkSelect
+                    <WkDropdown
                         value={String(info.rarity)}
                         disabled={disabled}
-                        onChange={(event) =>
-                            patch({ rarity: Number(event.target.value) === 4 ? 4 : 5 })
-                        }
-                    >
-                        <option value="4">4 星</option>
-                        <option value="5">5 星</option>
-                    </WkSelect>
+                        ariaLabel="稀有度"
+                        onChange={(value) => patch({ rarity: Number(value) === 4 ? 4 : 5 })}
+                        options={[
+                            { value: '4', label: '4 星' },
+                            { value: '5', label: '5 星' }
+                        ]}
+                    />
                 </WkField>
                 <WkField label="属性">
-                    <WkSelect
+                    <WkDropdown
                         value={info.element}
                         disabled={disabled}
-                        onChange={(event) =>
-                            patch({ element: event.target.value as CharacterInfo['element'] })
-                        }
-                    >
-                        {ELEMENT_ORDER.map((element) => (
-                            <option key={element} value={element}>
-                                {element}
-                            </option>
-                        ))}
-                    </WkSelect>
+                        ariaLabel="属性"
+                        onChange={(value) => patch({ element: value as CharacterInfo['element'] })}
+                        options={ELEMENT_ORDER.map((element) => ({ value: element, label: element }))}
+                    />
                 </WkField>
                 <WkField label="武器类型">
-                    <WkSelect
+                    <WkDropdown
                         value={info.weaponType}
                         disabled={disabled}
-                        onChange={(event) =>
-                            patch({ weaponType: event.target.value as CharacterInfo['weaponType'] })
-                        }
-                    >
-                        {WEAPON_TYPES.map((weaponType) => (
-                            <option key={weaponType} value={weaponType}>
-                                {weaponType}
-                            </option>
-                        ))}
-                    </WkSelect>
+                        ariaLabel="武器类型"
+                        onChange={(value) => patch({ weaponType: value as CharacterInfo['weaponType'] })}
+                        options={WEAPON_TYPES.map((weaponType) => ({ value: weaponType, label: weaponType }))}
+                    />
                 </WkField>
             </EntityHead>
 
@@ -426,21 +414,15 @@ export default function EntityInfoCharacterEditor({
                                             />
                                         </WkField>
                                         <WkField label="类型">
-                                            <WkSelect
+                                            <WkDropdown
                                                 value={skill.type}
                                                 disabled={disabled}
-                                                onChange={(event) =>
-                                                    patchSkill(skillIndex, {
-                                                        type: event.target.value as SkillEntry['type']
-                                                    })
+                                                ariaLabel="技能类型"
+                                                onChange={(value) =>
+                                                    patchSkill(skillIndex, { type: value as SkillEntry['type'] })
                                                 }
-                                            >
-                                                {SKILL_TYPES.map((type) => (
-                                                    <option key={type} value={type}>
-                                                        {type}
-                                                    </option>
-                                                ))}
-                                            </WkSelect>
+                                                options={SKILL_TYPES.map((type) => ({ value: type, label: type }))}
+                                            />
                                         </WkField>
                                     </FieldGrid>
                                     <WkField label="描述">
