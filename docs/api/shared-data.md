@@ -10,7 +10,7 @@ GET /api/buff-sets?entity_type=character&entity_name=散华&q=攻击
 
 | 参数          | 必填 | 说明                                            |
 | ------------- | ---- | ----------------------------------------------- |
-| `entity_type` | 否   | `character`、`weapon`、`echo`、`1set` 至 `5set` |
+| `entity_type` | 否   | `character`、`weapon`、`echo`、`1set` 至 `5set`；`echo-set` 或 `set` 表示全部套装类型 |
 | `entity_name` | 否   | 实体名精确匹配                                  |
 | `q`           | 否   | 模糊搜索实体名或 Buff 名                        |
 
@@ -77,6 +77,8 @@ GET /api/buff-sets?entity_type=character&entity_name=散华&q=攻击
 | `buff_set`  | 乘区数值数组；带 `ref` 的条目 `value` 填 `0`，数值由转模算出                        |
 | `exclusive` | 互斥标记；`effect_only` 作用域默认互斥，工具箱在 Buff 列表上标注「互斥」            |
 | 工具箱用法  | 启动时请求本接口，成功即整体替换本地缓存，失败沿用上次缓存                          |
+
+无筛选条件的全量请求返回 `ETag` 与 `Cache-Control`；带 `If-None-Match` 且版本未变时返回 `304`。服务端按 `shared_data_revision` 比对数据版本，版本未变时复用边缘缓存，不重新读取整表。
 
 ### 条件判据
 

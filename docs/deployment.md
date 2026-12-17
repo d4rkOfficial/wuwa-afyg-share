@@ -124,3 +124,9 @@ on conflict do nothing;
 
 - 已有数据库执行 `supabase/migrations/state-snapshots.sql`，创建 `edit_state_snapshot`（标准词条集 / 实体信息独立快照，仅管理员可读写）。
 - 全新部署由 `supabase/migrations/init.sql` 一并创建。
+
+## 共享数据版本函数（增量）
+
+- 已有数据库执行 `supabase/migrations/data-revision.sql`，创建 `shared_data_revision`（公开读取接口的缓存版本校验，匿名可调用，仅返回数据哈希）。
+- 全新部署由 `supabase/migrations/init.sql` 一并创建。
+- 函数未创建时接口退回 5 分钟短时缓存，完整数据仍只在缓存失效时读取。

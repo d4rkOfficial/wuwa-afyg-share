@@ -1164,4 +1164,85 @@ create policy edit_state_snapshot_admin_all on public.edit_state_snapshot
 grant select, insert, update, delete on public.edit_state_snapshot to authenticated;
 grant all on public.edit_state_snapshot to service_role;
 
+
+-- 共享数据版本：公开接口只读 32 字节哈希，命中缓存时无需下发整表
+create or replace function public.shared_data_revision (p_domain text)
+    returns text
+    language plpgsql
+    stable
+    security definer
+    set search_path = public
+as $$
+declare
+    v_hash text;
+begin
+    if p_domain = 'buff_sets' then
+        v_hash := md5(
+            coalesce((
+                select string_agg(
+                    row_to_json (t)::text,
+                    E'\n'
+                    order by t.entity_type, t.entity_name, t.buff_name
+                )
+                from public.buff_sets t
+            ), '') ||
+            E'\n--folders--\n' ||
+            coalesce((
+                select string_agg(
+                    row_to_json (f)::text,
+                    E'\n'
+                    order by f.entity_type, f.entity_name, f.name
+                )
+                from public.buff_folders f
+            ), '')
+        );
+    elsif p_domain = 'buff_export' then
+        v_hash := md5(
+            coalesce((
+                select string_agg(
+                    row_to_json (t)::text,
+                    E'\n'
+                    order by t.entity_type, t.entity_name, t.buff_name
+                )
+                from public.buff_sets t
+            ), '') ||
+            E'\n--folders--\n' ||
+            coalesce((
+                select string_agg(
+                    row_to_json (f)::text,
+                    E'\n'
+                    order by f.entity_type, f.entity_name, f.name
+                )
+                from public.buff_folders f
+            ), '') ||
+            E'\n--snapshots--\n' ||
+            coalesce((
+                select string_agg(
+                    row_to_json (s)::text,
+                    E'\n'
+                    order by s.created_at, s.id
+                )
+                from public.buff_set_snapshot s
+            ), '')
+        );
+    elsif p_domain = 'substat_sets' then
+        v_hash := md5(
+            coalesce((
+                select string_agg(
+                    row_to_json (s)::text,
+                    E'\n'
+                    order by s.character_name
+                )
+                from public.standard_substat_sets s
+            ), '')
+        );
+    else
+        return null;
+    end if;
+    return v_hash;
+end;
+$$;
+
+grant execute on function public.shared_data_revision (text) to anon, authenticated;
+
 notify pgrst, 'reload schema';

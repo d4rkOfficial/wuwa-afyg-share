@@ -15,6 +15,7 @@ import {
     zoneCardLabel
 } from '@/lib/consts/buff-zones'
 import { buffLeafName } from '@/lib/buff-names'
+import { upgradeBuffSetRowV2 } from '@/lib/buff-snapshots/migrate-v2'
 import type { BuffCondition, BuffEntityType, BuffScope, BuffSetRow } from '@/lib/types/db'
 import type { EntityIconMaps } from '@/lib/data/avatar-icons'
 import type { ToolListEntry } from '@/lib/upstream'
@@ -34,7 +35,6 @@ interface EntityCard {
     group: BuffGroup
     name: string
     entry?: ToolListEntry
-    buffs: BuffSetRow[]
 }
 
 /** @desc 适用范围：武器 / 首位声骸 / 套装没有「自己」，说「装备者」 */
@@ -61,14 +61,6 @@ function gateLabel(condition: BuffCondition | null | undefined): string | null {
     if (chainMin > 0) parts.push(`${chainMin}链`)
     if (refineMin > 0) parts.push(`${refineMin}阶`)
     return parts.length > 0 ? parts.join('·') : null
-}
-
-function isSetType(type: BuffEntityType): boolean {
-    return /^[1-5]set$/.test(type)
-}
-
-function groupOfType(type: BuffEntityType): BuffGroup {
-    return isSetType(type) ? 'set' : (type as BuffGroup)
 }
 
 function iconFor(group: BuffGroup, name: string, icons?: EntityIconMaps): string | undefined {
@@ -98,13 +90,11 @@ function entryMeta(group: BuffGroup, entry?: ToolListEntry): string {
 }
 
 export default function BuffSetsBrowser({
-    rows,
     entityLists,
     entityIcons,
     canEdit,
     signedIn
 }: {
-    rows: BuffSetRow[]
     entityLists: Record<BuffGroup, ToolListEntry[]>
     entityIcons?: EntityIconMaps
     canEdit: boolean
@@ -112,6 +102,9 @@ export default function BuffSetsBrowser({
 }) {
     const [search, setSearch] = useState('')
     const [picked, setPicked] = useState<string | null>(null)
+    const [details, setDetails] = useState<Record<string, BuffSetRow[]>>({})
+    const [loading, setLoading] = useState<Record<string, boolean>>({})
+    const [errors, setErrors] = useState<Record<string, string>>({})
 
     const entities = useMemo<EntityCard[]>(() => {
         const map = new Map<string, EntityCard>()
@@ -119,22 +112,17 @@ export default function BuffSetsBrowser({
             const name = entry.name?.trim()
             if (!name) return
             const key = `${group}/${name}`
-            if (!map.has(key)) map.set(key, { key, group, name, entry, buffs: [] })
+            if (!map.has(key)) map.set(key, { key, group, name, entry })
             else if (!map.get(key)?.entry) map.get(key)!.entry = entry
         }
         for (const group of GROUP_ORDER) {
             for (const entry of entityLists[group] ?? []) addCatalog(group, entry)
         }
-        for (const row of rows) {
-            const group = groupOfType(row.entity_type)
-            const entity = map.get(`${group}/${row.entity_name}`)
-            if (entity) entity.buffs.push(row)
-        }
         return [...map.values()].sort((a, b) => {
             if (a.group !== b.group) return GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group)
             return a.name.localeCompare(b.name, 'zh-Hans-CN')
         })
-    }, [rows, entityLists])
+    }, [entityLists])
 
     const keyword = search.trim().toLowerCase()
     const visible = useMemo(
@@ -145,7 +133,43 @@ export default function BuffSetsBrowser({
     const pickedEntity = picked ? entities.find((entity) => entity.key === picked) ?? null : null
     const pickedIsCharacter = pickedEntity?.group === 'character'
     const pickedMeta = pickedEntity ? entryMeta(pickedEntity.group, pickedEntity.entry) : ''
+    const pickedBuffs = picked ? details[picked] : undefined
+    const pickedLoading = picked ? Boolean(loading[picked]) : false
+    const pickedError = picked ? errors[picked] : undefined
 
+    async function loadEntity(entity: EntityCard, force = false) {
+        if (!force && (details[entity.key] || loading[entity.key])) return
+        setLoading((prev) => ({ ...prev, [entity.key]: true }))
+        setErrors((prev) => {
+            const next = { ...prev }
+            delete next[entity.key]
+            return next
+        })
+        try {
+            const type = entity.group === 'set' ? 'echo-set' : entity.group
+            const response = await fetch(
+                `/api/buff-sets?entity_type=${type}&entity_name=${encodeURIComponent(entity.name)}`,
+                { cache: 'no-store' }
+            )
+            const body = (await response.json()) as { buffSets?: BuffSetRow[]; error?: string }
+            if (!response.ok) throw new Error(body.error || `加载失败（HTTP ${response.status}）`)
+            // 读取边界归一化：v1 形状（旧快照还原）按 v2 规则就地归一化后再渲染
+            const rows = (body.buffSets ?? []).map((row) => upgradeBuffSetRowV2(row).row)
+            setDetails((prev) => ({ ...prev, [entity.key]: rows }))
+        } catch (error) {
+            setErrors((prev) => ({
+                ...prev,
+                [entity.key]: error instanceof Error ? error.message : '加载失败'
+            }))
+        } finally {
+            setLoading((prev) => ({ ...prev, [entity.key]: false }))
+        }
+    }
+
+    function openEntity(entity: EntityCard) {
+        setPicked(entity.key)
+        void loadEntity(entity)
+    }
 
     function editHref(group: BuffGroup, name: string): string {
         const target = `/edit/buff-sets?entity=${encodeURIComponent(group === 'set' ? 'echo-set' : group)}&name=${encodeURIComponent(name)}`
@@ -159,7 +183,7 @@ export default function BuffSetsBrowser({
                 key={entity.key}
                 type="button"
                 className="wk-waterfall-card"
-                onClick={() => setPicked(entity.key)}
+                onClick={() => openEntity(entity)}
             >
                 <span className="wk-wc-head">
                     <span className="wk-wc-avatar">
@@ -240,12 +264,21 @@ export default function BuffSetsBrowser({
                 {pickedEntity && (
                     <div className="wk-detail-list">
                         {pickedMeta && <p className="wk-detail-line">{pickedMeta}</p>}
-                        {pickedEntity.buffs.length === 0 ? (
+                        {pickedLoading && <p className="wk-meta">加载中…</p>}
+                        {!pickedLoading && pickedError && (
+                            <div className="wk-detail-block">
+                                <p className="wk-detail-line">{pickedError}</p>
+                                <WkButton size="sm" onClick={() => void loadEntity(pickedEntity, true)}>
+                                    重试
+                                </WkButton>
+                            </div>
+                        )}
+                        {!pickedLoading && !pickedError && pickedBuffs && pickedBuffs.length === 0 ? (
                             <div className="wk-detail-block">
                                 <p className="wk-detail-line">暂无 Buff</p>
                             </div>
-                        ) : pickedEntity.group === 'set' ? (
-                            ([...new Set(pickedEntity.buffs.map((buff) => buff.entity_type))] as BuffEntityType[]).map(
+                        ) : !pickedLoading && !pickedError && pickedBuffs && pickedEntity.group === 'set' ? (
+                            ([...new Set(pickedBuffs.map((buff) => buff.entity_type))] as BuffEntityType[]).map(
                                 (type) => (
                                     <div className="wk-detail-block" key={type}>
                                         <div className="wk-detail-block-head">
@@ -254,7 +287,7 @@ export default function BuffSetsBrowser({
                                             </h3>
                                         </div>
                                         <div className="wk-detail-buffs">
-                                            {pickedEntity.buffs
+                                            {pickedBuffs
                                                 .filter((buff) => buff.entity_type === type)
                                                 .map((buff) => (
                                                     <BuffCard
@@ -268,9 +301,9 @@ export default function BuffSetsBrowser({
                                     </div>
                                 )
                             )
-                        ) : (
+                        ) : !pickedLoading && !pickedError && pickedBuffs ? (
                             <div className="wk-detail-buffs">
-                                {pickedEntity.buffs.map((buff) => (
+                                {pickedBuffs.map((buff) => (
                                     <BuffCard
                                         key={buff.id ?? `${buff.entity_type}-${buff.buff_name}`}
                                         buff={buff}
@@ -279,7 +312,7 @@ export default function BuffSetsBrowser({
                                     />
                                 ))}
                             </div>
-                        )}
+                        ) : null}
                     </div>
                 )}
             </WkDialog>

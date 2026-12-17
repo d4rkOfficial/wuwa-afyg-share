@@ -33,9 +33,6 @@ export default async function SubstatSetsPage() {
     const rows = (data ?? []) as StandardSubstatSetRow[]
     const characters = characterResult.items
 
-    const {
-        data: { user }
-    } = await supabase.auth.getUser()
     const viewer = await getViewerLocks()
     const editable = !viewer.locks.substatSetsLocked
     const canEdit = editable || viewer.isAdmin
@@ -50,7 +47,7 @@ export default async function SubstatSetsPage() {
                     characters={characters}
                     icons={icons}
                     canEdit={canEdit}
-                    signedIn={Boolean(user)}
+                    signedIn={viewer.signedIn}
                 />
             </WkContainer>
         </WkRoot>

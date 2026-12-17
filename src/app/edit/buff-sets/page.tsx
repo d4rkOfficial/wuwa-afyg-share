@@ -72,16 +72,29 @@ export default async function EditBuffSetsPage({
     const entityType = BUFF_ENTITY_TYPES.includes(entityParam as BuffEntityType) ? (entityParam as BuffEntityType) : null
     if (!isSetMode && !entityType) redirect('/buff-sets')
 
+    const SET_TYPES: BuffEntityType[] = ['1set', '2set', '3set', '4set', '5set']
+    let buffQuery = supabase
+        .from('buff_sets')
+        .select('id, entity_type, entity_name, buff_name, scope, exclusive, condition, buff_set, sort_order')
+        .eq('entity_name', name)
+    let folderQuery = supabase
+        .from('buff_folders')
+        .select('id, entity_type, entity_name, name, sort_order')
+        .eq('entity_name', name)
+    if (isSetMode) {
+        buffQuery = buffQuery.in('entity_type', SET_TYPES)
+        folderQuery = folderQuery.in('entity_type', SET_TYPES)
+    } else {
+        buffQuery = buffQuery.eq('entity_type', entityType!)
+        folderQuery = folderQuery.eq('entity_type', entityType!)
+    }
+
     const [{ data }, { data: folderData }] = await Promise.all([
-        supabase
-            .from('buff_sets')
-            .select('id, entity_type, entity_name, buff_name, scope, exclusive, condition, buff_set, sort_order')
+        buffQuery
             .order('entity_type', { ascending: true })
             .order('entity_name', { ascending: true })
             .order('sort_order', { ascending: true }),
-        supabase
-            .from('buff_folders')
-            .select('id, entity_type, entity_name, name, sort_order')
+        folderQuery
             .order('sort_order', { ascending: true })
     ])
     const allRows = (data ?? []) as BuffSetRow[]

@@ -23,6 +23,7 @@ const BUFF_COLUMNS =
     'id, entity_type, entity_name, buff_name, scope, exclusive, condition, buff_set, sort_order'
 const FOLDER_COLUMNS = 'id, entity_type, entity_name, name, sort_order'
 const SNAPSHOT_COLUMNS = 'id, created_by, created_at, note, is_root, state, diff, prev_id'
+const SNAPSHOT_META_COLUMNS = 'id, created_by, created_at, note, is_root'
 
 async function fetchAllState(
     supabase: Awaited<ReturnType<typeof withAdmin>>['supabase']
@@ -57,6 +58,14 @@ interface ChainSnapshot {
     diff: SnapshotDiff | null
 }
 
+interface ChainSnapshotMeta {
+    id: string
+    created_by: string | null
+    created_at: string
+    note: string
+    is_root: boolean
+}
+
 // 读取快照链（按创建时间升序：根在前、版本依次在后）。
 async function loadChain(supabase: Awaited<ReturnType<typeof withAdmin>>['supabase']): Promise<ChainSnapshot[]> {
     const { data } = await supabase
@@ -67,6 +76,17 @@ async function loadChain(supabase: Awaited<ReturnType<typeof withAdmin>>['supaba
         ...s,
         state: s.state && !Array.isArray(s.state) ? s.state : null
     }))
+}
+
+// 列表只读元数据：不拉根快照的全量 state 与各版本 diff。
+async function loadChainMeta(
+    supabase: Awaited<ReturnType<typeof withAdmin>>['supabase']
+): Promise<ChainSnapshotMeta[]> {
+    const { data } = await supabase
+        .from('buff_set_snapshot')
+        .select(SNAPSHOT_META_COLUMNS)
+        .order('created_at', { ascending: true })
+    return (data ?? []) as ChainSnapshotMeta[]
 }
 
 export interface BuffSnapshotView {
@@ -84,7 +104,7 @@ export async function listBuffSnapshots(): Promise<ActionResult<{ snapshots: Buf
     if (auth.error || !auth.supabase) return { error: auth.error ?? '无权限' }
     const supabase = auth.supabase
 
-    const chain = await loadChain(supabase)
+    const chain = await loadChainMeta(supabase)
     const creatorIds = [...new Set(chain.map((s) => s.created_by).filter((v): v is string => !!v))]
     const nameById = new Map<string, string>()
     if (creatorIds.length > 0) {
