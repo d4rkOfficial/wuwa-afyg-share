@@ -124,10 +124,9 @@ export default async function HomePage({
         <WkRoot>
             <section className="wk-home-hero" aria-label="椰果工坊">
                 <HeroArt initialPicks={heroPicks} />
-                <div className="wk-hero-fade" aria-hidden="true" />
                 <div className="wk-hero-content">
                     <h1 className="wk-hero-title">椰果工坊</h1>
-                    <p className="wk-hero-sub">分享、浏览和克隆拉表排轴工程，同步全站 Buff 与词条数据。</p>
+                    <p className="wk-hero-sub">椰果工具箱数据源与拉表分享站</p>
                     <div className="wk-hero-actions">
                         <Link href={viewer.signedIn ? '/upload' : '/login?redirect=/upload'} className="wk-hero-action">
                             <span className="wk-hero-action-icon">

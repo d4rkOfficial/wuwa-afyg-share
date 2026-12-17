@@ -21,11 +21,17 @@ export interface HeroThemeCache {
     expiresAt: number
     /** @desc 选角时使用的当前小时桶，哈希里包含年月日 */
     hour: number
-    picks: Array<HeroCharacter & { color: VividColor }>
+    picks: Array<HeroCharacter & { color: VividColor; flip: boolean }>
+}
+
+export interface HeroArtAnalysis {
+    color: VividColor
+    /** @desc 左侧立绘朝左或右侧立绘朝右时为 true，渲染时需要水平翻转 */
+    flip: boolean
 }
 
 export const HERO_ROTATE_MS = 3_600_000
-export const HERO_CACHE_KEY = 'wuwa-share:hero-theme:v2'
+export const HERO_CACHE_KEY = 'wuwa-share:hero-theme:v3'
 export const HERO_THEME_EVENT = 'wuwa:hero-theme'
 
 const FALLBACK_CHARACTERS: HeroCharacter[] = [
@@ -228,6 +234,66 @@ export const extractDominantColor = (image: HTMLImageElement): VividColor | null
     }
 }
 
+/** @desc 根据透明空白像素判断角色朝向：左侧立绘左边空白多则朝左，右侧同理 */
+export const shouldMirrorHeroArt = (image: HTMLImageElement, side: 'left' | 'right'): boolean => {
+    try {
+        const width = 64
+        const height = 64
+        const canvas = document.createElement('canvas')
+        canvas.width = width
+        canvas.height = height
+        const context = canvas.getContext('2d', { willReadFrequently: true })
+        if (!context) return false
+        context.drawImage(image, 0, 0, width, height)
+        const pixels = context.getImageData(0, 0, width, height).data
+        let leftBlank = 0
+        let rightBlank = 0
+        for (let y = 0; y < height; y++) {
+            for (let x = 0; x < width; x++) {
+                const alpha = pixels[(y * width + x) * 4 + 3] / 255
+                if (alpha >= 0.1) continue
+                if (x < width / 2) leftBlank += 1
+                else rightBlank += 1
+            }
+        }
+        return side === 'left' ? leftBlank > rightBlank : rightBlank > leftBlank
+    } catch {
+        return false
+    }
+}
+
+const loadHeroImage = async (url: string): Promise<HTMLImageElement> => {
+    const image = new Image()
+    image.crossOrigin = 'anonymous'
+    image.decoding = 'async'
+    await new Promise<void>((resolve, reject) => {
+        image.onload = () => resolve()
+        image.onerror = () => reject(new Error('image load failed'))
+        image.src = url
+    })
+    return image
+}
+
+const FALLBACK_HERO_URLS = new Set(['/hero-left.svg', '/hero-right.svg'])
+
+export const analyzeHeroArtFromUrl = async (
+    url: string,
+    fallbackName: string,
+    side: 'left' | 'right'
+): Promise<HeroArtAnalysis> => {
+    if (typeof document === 'undefined') {
+        return { color: fallbackVividColor(fallbackName), flip: false }
+    }
+    try {
+        const image = await loadHeroImage(url)
+        const color = extractDominantColor(image) ?? fallbackVividColor(fallbackName)
+        const flip = FALLBACK_HERO_URLS.has(url) ? false : shouldMirrorHeroArt(image, side)
+        return { color, flip }
+    } catch {
+        return { color: fallbackVividColor(fallbackName), flip: false }
+    }
+}
+
 export const extractColorFromUrl = async (url: string, fallbackName: string): Promise<VividColor> => {
     if (typeof document === 'undefined') return fallbackVividColor(fallbackName)
     try {
@@ -275,10 +341,11 @@ export const readHeroCache = (): HeroThemeCache | null => {
         }
         const picks = parsed.picks
             .filter(
-                (item): item is HeroCharacter & { color: VividColor } =>
+                (item): item is HeroCharacter & { color: VividColor; flip: boolean } =>
                     Boolean(item) &&
                     typeof item.name === 'string' &&
                     typeof item.url === 'string' &&
+                    typeof item.flip === 'boolean' &&
                     isVividColor(item.color)
             )
             .slice(0, 2)

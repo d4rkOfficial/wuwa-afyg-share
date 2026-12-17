@@ -54,12 +54,14 @@ export default function WkTopbarMenu({
                     type="button"
                     size={size}
                     variant={variant}
+                    aria-label={label}
+                    title={label}
                     aria-haspopup="dialog"
                     aria-expanded={open}
                     leading={icon ? <Icon icon={icon} className="wk-nav-icon" aria-hidden="true" /> : undefined}
                     onClick={() => setOpen(true)}
                 >
-                    {label}
+                    <span className="wk-toplink-label">{label}</span>
                 </WkButton>
             )}
 

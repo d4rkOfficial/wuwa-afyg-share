@@ -96,6 +96,7 @@ export default async function LoginPage({
                     <div className="wk-card wk-card-pad">
                         <LoginForm redirect={redirectTo} error={error} />
                     </div>
+                    <p className="wk-meta wk-login-hint">登录后，可上传工程或对工坊数据进行纠错</p>
                 </div>
             </WkContainer>
         </WkRoot>

@@ -1090,7 +1090,7 @@ html.light {
 }
 
 /* ── 页脚：只留一行文字，不放任何交互控件 ──────────────────────────────── */
-.wk-footer { border-top: 1px solid var(--wk-line); background: transparent; }
+.wk-footer { position: relative; z-index: 2; border-top: 1px solid var(--wk-line); background: transparent; }
 
 .wk-footer-in {
     display: flex;

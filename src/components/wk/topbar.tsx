@@ -1,5 +1,5 @@
 // 顶栏：左侧品牌回主页；右侧是「我的」、主题切换、启动器、管理员编辑锁等入口。
-// 窄屏把文字入口收进居中弹窗菜单，不使用下拉面板或底部抽屉。
+// 窄屏顶栏按钮收成纯图标；内容页入口收进居中弹窗菜单，不使用下拉面板或底部抽屉。
 import Link from 'next/link'
 import { Icon } from '@iconify/react'
 import { getViewerLocks } from '@/lib/edit-locks'
@@ -11,32 +11,21 @@ import WkTopbarMenu from './topbar-menu'
 export default async function WkTopbar() {
     const viewer = await getViewerLocks()
 
-    const adminItems = [
-        { key: 'projects', label: '工程管理', href: '/admin/projects', icon: 'mdi:clipboard-text-outline' },
-        { key: 'entity-infos', label: '实体数据管理', href: '/edit/entity-infos', icon: 'mdi:database-edit-outline' },
-        { key: 'users', label: '管理员管理', href: '/admin/users', icon: 'mdi:account-cog-outline' },
-        { key: 'agent', label: 'AI 控制台', href: '/agent/admin', icon: 'mdi:robot-outline' }
-    ]
+    const agentHref = viewer.isAdmin ? '/agent/admin' : '/agent/user'
 
+    // 菜单保留完整导航；编辑入口只放在各自的展示页
     const menuItems = [
-        { key: 'my', label: '我的', href: viewer.signedIn ? '/me' : '/login?redirect=/me', icon: 'mdi:account-outline' },
-        { key: 'plaza', label: '工程广场', href: '/', icon: 'mdi:compass-outline' },
+        { key: 'home', label: '工坊首页', href: '/', icon: 'mdi:home-outline' },
+        { key: 'my', label: '我的工程', href: viewer.signedIn ? '/me' : '/login?redirect=/me', icon: 'mdi:folder-account-outline' },
         { key: 'upload', label: '上传工程', href: viewer.signedIn ? '/upload' : '/login?redirect=/upload', icon: 'mdi:upload-outline' },
         { key: 'buff', label: 'Buff 集', href: '/buff-sets', icon: 'mdi:view-dashboard-outline' },
         { key: 'substat', label: '标准词条集', href: '/substat-sets', icon: 'mdi:format-list-checks' },
         { key: 'entity', label: '实体信息', href: '/entity-infos', icon: 'mdi:book-open-variant' },
-        { key: 'launcher', label: '椰果工具箱启动器', href: '/launcher', icon: 'mdi:rocket-launch-outline' },
-        ...(viewer.signedIn
-            ? [
-                  {
-                      key: 'agent',
-                      label: 'AI 工作台',
-                      href: viewer.isAdmin ? '/agent/admin' : '/agent/user',
-                      icon: 'mdi:robot-outline'
-                  }
-              ]
+        { key: 'agent', label: 'AI 工作台', href: viewer.signedIn ? agentHref : '/login?redirect=/agent/user', icon: 'mdi:robot-outline' },
+        ...(viewer.isAdmin
+            ? [{ key: 'users', label: '管理员管理', href: '/admin/users', icon: 'mdi:account-cog-outline' }]
             : []),
-        ...(viewer.isAdmin ? adminItems : [])
+        { key: 'launcher', label: '工具箱启动器', href: '/launcher', icon: 'mdi:rocket-launch-outline' }
     ]
 
     return (
@@ -52,25 +41,22 @@ export default async function WkTopbar() {
 
                 <nav className="wk-topbar-nav" aria-label="快捷入口">
                     {viewer.signedIn ? (
-                        <Link href="/me" className="wk-toplink">
+                        <Link href="/me" className="wk-toplink" aria-label="我的" title="我的">
                             <Icon icon="mdi:account-outline" className="wk-nav-icon" aria-hidden="true" />
-                            <span>我的</span>
+                            <span className="wk-toplink-label">我的</span>
                         </Link>
                     ) : (
                         <ToyHeaderAuth />
                     )}
-                    <Link href="/launcher" className="wk-toplink">
+                    <Link href="/launcher" className="wk-toplink" aria-label="椰果工具箱启动器" title="椰果工具箱启动器">
                         <Icon icon="mdi:rocket-launch-outline" className="wk-nav-icon" aria-hidden="true" />
-                        <span>启动器</span>
+                        <span className="wk-toplink-label">启动器</span>
                     </Link>
-                    {viewer.isAdmin && (
-                        <WkTopbarMenu
-                            label="管理"
-                            icon="mdi:cog-outline"
-                            items={adminItems}
-                            size="sm"
-                            variant="quiet"
-                        />
+                    {viewer.signedIn && (
+                        <Link href={agentHref} className="wk-toplink" aria-label="AI 工作台" title="AI 工作台">
+                            <Icon icon="mdi:robot-outline" className="wk-nav-icon" aria-hidden="true" />
+                            <span className="wk-toplink-label">AI 工作台</span>
+                        </Link>
                     )}
                 </nav>
 

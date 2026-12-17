@@ -6,14 +6,15 @@ import { useEffect } from 'react'
 import {
     applyHeroPalette,
     clampVivid,
-    extractColorFromUrl,
+    analyzeHeroArtFromUrl,
     HERO_ROTATE_MS,
     hourBucket,
     listHeroCharacters,
     notifyHeroTheme,
     pickHeroCharacters,
     readHeroCache,
-    writeHeroCache
+    writeHeroCache,
+    type HeroThemeCache
 } from '@/lib/utils/hero-theme'
 
 async function fetchCharacters() {
@@ -47,7 +48,7 @@ export default function HeroThemeLoader() {
             timer = setTimeout(() => void run(), Math.max(1000, delay))
         }
 
-        const applyPicks = (picks: Array<{ name: string; url: string; color: Parameters<typeof applyHeroPalette>[0] }>) => {
+        const applyPicks = (picks: HeroThemeCache['picks']) => {
             if (picks.length < 2) return
             if (showsSingleArt()) applyHeroPalette(picks[1].color, picks[0].color)
             else applyHeroPalette(picks[0].color, picks[1].color)
@@ -78,8 +79,8 @@ export default function HeroThemeLoader() {
                 const hour = hourBucket(changedAt)
                 const picks = pickHeroCharacters(characters, hour)
                 const [first, second] = await Promise.all([
-                    extractColorFromUrl(picks[0].url, picks[0].name),
-                    extractColorFromUrl(picks[1].url, picks[1].name)
+                    analyzeHeroArtFromUrl(picks[0].url, picks[0].name, 'left'),
+                    analyzeHeroArtFromUrl(picks[1].url, picks[1].name, 'right')
                 ])
                 if (cancelled) return
                 const cache = {
@@ -87,8 +88,8 @@ export default function HeroThemeLoader() {
                     changedAt,
                     expiresAt: changedAt + HERO_ROTATE_MS,
                     picks: [
-                        { ...picks[0], color: first },
-                        { ...picks[1], color: second }
+                        { ...picks[0], ...first },
+                        { ...picks[1], ...second }
                     ]
                 }
                 writeHeroCache(cache)

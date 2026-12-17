@@ -33,7 +33,7 @@ export default function LoginForm({ redirect, error }: { redirect: string; error
             }
             setCode('')
             setSent(true)
-            wkToast('验证邮件已发送', 'ok')
+            wkToast('验证码已发送', 'ok')
         })
     }
 
@@ -49,9 +49,9 @@ export default function LoginForm({ redirect, error }: { redirect: string; error
         return (
             <div style={{ display: 'grid', gap: 16 }}>
                 <div>
-                    <p style={{ fontWeight: 600 }}>验证邮件已发送</p>
+                    <p style={{ fontWeight: 600 }}>验证码已发送</p>
                     <p className="wk-meta" style={{ marginTop: 4 }}>
-                        请到 <strong style={{ color: 'var(--wk-fg-2)' }}>{email}</strong> 查收并点击链接，或输入邮件里的验证码。
+                        请到 <strong style={{ color: 'var(--wk-fg-2)' }}>{email}</strong> 查收并输入邮件里的验证码。
                     </p>
                 </div>
 
@@ -64,7 +64,7 @@ export default function LoginForm({ redirect, error }: { redirect: string; error
                     }}
                     style={{ display: 'grid', gap: 12 }}
                 >
-                    <WkField label="验证码" hint="邮件里 6–8 位的那种；不区分大小写">
+                    <WkField label="验证码" hint="输入邮件里的验证码，不区分大小写">
                         <WkInput
                             value={code}
                             onChange={(event) => setCode(event.target.value.trim().slice(0, 64))}
@@ -114,7 +114,7 @@ export default function LoginForm({ redirect, error }: { redirect: string; error
                 }}
                 style={{ display: 'grid', gap: 12 }}
             >
-                <WkField label="邮箱" hint="我们会发送一封登录邮件，链接或用验证码都能完成登录">
+                <WkField label="邮箱" hint="我们会向该邮箱发送登录验证码">
                     <WkInput
                         type="email"
                         value={email}
@@ -125,7 +125,7 @@ export default function LoginForm({ redirect, error }: { redirect: string; error
                     />
                 </WkField>
                 <WkButton variant="primary" type="submit" disabled={pending || !email}>
-                    {pending ? '发送中…' : '发送登录邮件'}
+                    {pending ? '发送中…' : '发送验证码'}
                 </WkButton>
             </form>
         </div>
