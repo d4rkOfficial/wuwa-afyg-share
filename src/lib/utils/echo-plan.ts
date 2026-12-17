@@ -9,6 +9,7 @@ import {
     ECHO_MAX_TOTAL_COST,
     ECHO_SLOT_COUNT,
     mainStatMaxValue,
+    midSubstatValue,
     secondMainStatFor,
     snapSubstatValue,
     SUBSTAT_MAX_PER_SLOT,
@@ -143,4 +144,34 @@ export function cloneEchoPlan(plan: EchoPlan): EchoPlan {
             substats: slot.substats.map((s) => ({ ...s }))
         }))
     }
+}
+
+
+/**
+ * @desc 默认词条方案：所有角色都可用同一套合法兜底方案显示与开始编辑。
+ *  部位 Cost 采用 4 / 3 / 3 / 1 / 1，主词条取满级值，副词条共 14 条且每个部位不重复。
+ */
+export function createDefaultEchoPlan(): EchoPlan {
+    const layout: Array<{ cost: number; main: string; substats: string[] }> = [
+        { cost: 4, main: '暴击率', substats: ['暴击率', '暴击伤害', '攻击%', '共鸣效率'] },
+        { cost: 3, main: '攻击%', substats: ['暴击率', '暴击伤害', '攻击%'] },
+        { cost: 3, main: '共鸣效率', substats: ['共鸣技能伤害加成', '普攻伤害加成', '共鸣解放伤害加成'] },
+        { cost: 1, main: '攻击%', substats: ['攻击%', '暴击率'] },
+        { cost: 1, main: '生命%', substats: ['攻击%', '暴击率'] }
+    ]
+    const slots = layout.map(({ cost, main, substats }) => ({
+        cost,
+        mainStat: {
+            type: main,
+            value: mainStatMaxValue(cost, main) ?? 0,
+            unit: '%' as const
+        },
+        secondMainStat: secondMainStatFor(cost),
+        substats: substats.map((type) => ({
+            type,
+            value: midSubstatValue(type),
+            unit: defaultStatUnit(type)
+        }))
+    }))
+    return { slots }
 }

@@ -1,13 +1,10 @@
 'use client'
 
-// Buff 集浏览（新系统）
-// 结构：左侧实体栏（类型分页 + 搜索 + 实体列表），右侧一片「凹槽」——
-// 凹槽里按文件夹铺卡片，每张文件夹卡片里再放该文件夹下的 Buff 小卡。
-//
-// 小卡的阅读顺序固定：门槛徽标（≥6链 / ≥5阶）→ 适用范围（全队 / 队友 / 自己 / 效应）
-// → Buff 名 → 换行后的「数值 / 转模 / 类型 / 属性」四行细节。
+// Buff 集展示：搜索实体 + 分类小标题瀑布流；详情在弹窗中查看，再进入单实体编辑页。
 import { useMemo, useState } from 'react'
-import { WkBadge, WkInput, WkSegmented } from '@/design'
+import Link from 'next/link'
+import WkGlyph from '@/components/wk/wk-glyph'
+import { WkBadge, WkButton, WkDialog, WkInput } from '@/design'
 import {
     BUFF_DAMAGE_TYPE_SHORT,
     BUFF_ENTITY_LABELS,
@@ -17,16 +14,28 @@ import {
     formatZoneValue,
     zoneCardLabel
 } from '@/lib/consts/buff-zones'
-import { buffFolderName, buffLeafName } from '@/lib/buff-names'
+import { buffLeafName } from '@/lib/buff-names'
 import type { BuffCondition, BuffEntityType, BuffScope, BuffSetRow } from '@/lib/types/db'
 import type { EntityIconMaps } from '@/lib/data/avatar-icons'
+import type { ToolListEntry } from '@/lib/upstream'
 
-const TYPE_FILTERS = [
-    { value: 'character', label: '角色' },
-    { value: 'weapon', label: '武器' },
-    { value: 'echo', label: '声骸' },
-    { value: 'set', label: '套装' }
-]
+type BuffGroup = 'character' | 'weapon' | 'echo' | 'set'
+
+const GROUP_ORDER: BuffGroup[] = ['character', 'weapon', 'echo', 'set']
+const GROUP_LABELS: Record<BuffGroup, string> = {
+    character: '角色',
+    weapon: '武器',
+    echo: '声骸',
+    set: '套装'
+}
+
+interface EntityCard {
+    key: string
+    group: BuffGroup
+    name: string
+    entry?: ToolListEntry
+    buffs: BuffSetRow[]
+}
 
 /** @desc 适用范围：武器 / 首位声骸 / 套装没有「自己」，说「装备者」 */
 function scopeLabel(scope: BuffScope, isCharacter: boolean): string {
@@ -37,10 +46,7 @@ function scopeLabel(scope: BuffScope, isCharacter: boolean): string {
     return BUFF_SCOPE_LABELS[scope] ?? scope
 }
 
-/**
- * @desc 门槛徽标：链条件 `3链`、阶条件 `2阶`（两者可并存，用 `·` 连接）。
- * 0 链（角色本体）不算门槛，返回 null。
- */
+/** @desc 门槛徽标：链条件 `3链`、阶条件 `2阶`（两者可并存，用 `·` 连接） */
 function gateLabel(condition: BuffCondition | null | undefined): string | null {
     if (!condition) return null
     const chainMin = Math.max(
@@ -61,272 +67,223 @@ function isSetType(type: BuffEntityType): boolean {
     return /^[1-5]set$/.test(type)
 }
 
-function typeGroup(type: BuffEntityType): string {
-    return isSetType(type) ? 'set' : type
+function groupOfType(type: BuffEntityType): BuffGroup {
+    return isSetType(type) ? 'set' : (type as BuffGroup)
 }
 
-function iconFor(type: BuffEntityType, name: string, icons?: EntityIconMaps): string | undefined {
+function iconFor(group: BuffGroup, name: string, icons?: EntityIconMaps): string | undefined {
     if (!icons) return undefined
-    if (isSetType(type)) return icons.set?.[name]
-    if (type === 'character') return icons.character?.[name]
-    if (type === 'weapon') return icons.weapon?.[name]
-    if (type === 'echo') return icons.echo?.[name]
-    return undefined
+    if (group === 'character') return icons.character?.[name]
+    if (group === 'weapon') return icons.weapon?.[name]
+    if (group === 'echo') return icons.echo?.[name]
+    return icons.set?.[name]
 }
 
-interface EntityGroup {
-    key: string
-    type: BuffEntityType
-    name: string
-    buffs: BuffSetRow[]
-}
-
-interface FolderGroup {
-    /** @desc 文件夹名；根 Buff 为空串，展示为「未分组」 */
-    name: string
-    buffs: BuffSetRow[]
-}
-
-/** @desc 按文件夹分组：沿用查询顺序（sort_order 已把文件夹排在前） */
-function groupByFolder(buffs: BuffSetRow[]): FolderGroup[] {
-    const map = new Map<string, FolderGroup>()
-    for (const buff of buffs) {
-        const name = buffFolderName(buff.buff_name)
-        const group = map.get(name)
-        if (group) group.buffs.push(buff)
-        else map.set(name, { name, buffs: [buff] })
+function entryMeta(group: BuffGroup, entry?: ToolListEntry): string {
+    if (!entry) return ''
+    const parts: string[] = []
+    if (entry.star) parts.push(`${entry.star} 星`)
+    if (group === 'character') {
+        if (entry.element) parts.push(entry.element)
+        if (entry.weaponType) parts.push(entry.weaponType)
+    } else if (group === 'weapon') {
+        if (entry.weaponType) parts.push(entry.weaponType)
+    } else if (group === 'echo') {
+        if (entry.cost) parts.push(`${entry.cost}C`)
+        if (entry.sets?.length) parts.push(entry.sets.join(' / '))
+    } else if (entry.pieces?.length) {
+        parts.push(`${entry.pieces.join(' / ')} 件套`)
     }
-    return [...map.values()]
+    return parts.join(' · ')
 }
-
-/** @desc 右侧的一段：普通实体一段；套装按件数各成一段（各自一个标题栏 + 各自的文件夹） */
-interface BuffSection {
-    type: BuffEntityType
-    label: string
-    buffs: BuffSetRow[]
-    folders: FolderGroup[]
-    /** @desc 这套「自己的」文件夹名（套装名 + N件）。同名时不再重复画文件夹标题卡 */
-    bareName: string | null
-}
-
-function pieceCount(type: BuffEntityType): number {
-    return isSetType(type) ? Number(type[0]) : 0
-}
-
-function sectionsFor(entity: EntityGroup, buffs: BuffSetRow[]): BuffSection[] {
-    if (!isSetType(entity.type)) {
-        return [
-            {
-                type: entity.type,
-                label: BUFF_ENTITY_LABELS[entity.type],
-                buffs,
-                folders: groupByFolder(buffs),
-                bareName: null
-            }
-        ]
-    }
-
-    // 套装：2 件套 / 5 件套… 各管各的，不混在一个标题栏下
-    const byPiece = new Map<BuffEntityType, BuffSetRow[]>()
-    for (const buff of buffs) {
-        const list = byPiece.get(buff.entity_type) ?? []
-        list.push(buff)
-        byPiece.set(buff.entity_type, list)
-    }
-    return [...byPiece.entries()]
-        .sort((a, b) => pieceCount(a[0]) - pieceCount(b[0]))
-        .map(([type, list]) => ({
-            type,
-            label: BUFF_ENTITY_LABELS[type],
-            buffs: list,
-            folders: groupByFolder(list),
-            bareName: `${entity.name}${pieceCount(type)}件`
-        }))
-}
-
-/** @desc 一个 Buff 小卡的全部展示事实 */
 
 export default function BuffSetsBrowser({
     rows,
-    entityIcons
+    entityLists,
+    entityIcons,
+    canEdit,
+    signedIn
 }: {
     rows: BuffSetRow[]
+    entityLists: Record<BuffGroup, ToolListEntry[]>
     entityIcons?: EntityIconMaps
+    canEdit: boolean
+    signedIn: boolean
 }) {
     const [search, setSearch] = useState('')
-    const [typeFilter, setTypeFilter] = useState('character')
-    const [activeKey, setActiveKey] = useState<string | null>(null)
+    const [picked, setPicked] = useState<string | null>(null)
 
-    const entities = useMemo<EntityGroup[]>(() => {
-        const map = new Map<string, EntityGroup>()
-        for (const row of rows) {
-            const key = isSetType(row.entity_type) ? `set:${row.entity_name}` : `${row.entity_type}:${row.entity_name}`
-            let entity = map.get(key)
-            if (!entity) {
-                entity = { key, type: row.entity_type, name: row.entity_name, buffs: [] }
-                map.set(key, entity)
-            }
-            entity.buffs.push(row)
+    const entities = useMemo<EntityCard[]>(() => {
+        const map = new Map<string, EntityCard>()
+        const addCatalog = (group: BuffGroup, entry: ToolListEntry) => {
+            const name = entry.name?.trim()
+            if (!name) return
+            const key = `${group}/${name}`
+            if (!map.has(key)) map.set(key, { key, group, name, entry, buffs: [] })
+            else if (!map.get(key)?.entry) map.get(key)!.entry = entry
         }
-        return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN'))
-    }, [rows])
+        for (const group of GROUP_ORDER) {
+            for (const entry of entityLists[group] ?? []) addCatalog(group, entry)
+        }
+        for (const row of rows) {
+            const group = groupOfType(row.entity_type)
+            const entity = map.get(`${group}/${row.entity_name}`)
+            if (entity) entity.buffs.push(row)
+        }
+        return [...map.values()].sort((a, b) => {
+            if (a.group !== b.group) return GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group)
+            return a.name.localeCompare(b.name, 'zh-Hans-CN')
+        })
+    }, [rows, entityLists])
 
     const keyword = search.trim().toLowerCase()
-
-    /** 左栏列表：类型过滤 + 关键词（命中实体名或它下面任一 Buff） */
-    const pool = useMemo(
-        () =>
-            entities.filter((entity) => {
-                if (typeGroup(entity.type) !== typeFilter) return false
-                if (!keyword) return true
-                return (
-                    entity.name.toLowerCase().includes(keyword) ||
-                    entity.buffs.some((buff) => buff.buff_name.toLowerCase().includes(keyword))
-                )
-            }),
-        [entities, typeFilter, keyword]
+    const visible = useMemo(
+        () => entities.filter((entity) => !keyword || entity.name.toLowerCase().includes(keyword)),
+        [entities, keyword]
     )
 
-    const active = pool.find((entity) => entity.key === activeKey) ?? pool[0] ?? null
+    const pickedEntity = picked ? entities.find((entity) => entity.key === picked) ?? null : null
+    const pickedIsCharacter = pickedEntity?.group === 'character'
+    const pickedMeta = pickedEntity ? entryMeta(pickedEntity.group, pickedEntity.entry) : ''
 
-    /** 右栏：命中实体名时给全部 Buff；只命中 Buff 名时只留命中的那几条 */
-    const activeBuffs = useMemo(() => {
-        if (!active) return []
-        if (!keyword || active.name.toLowerCase().includes(keyword)) return active.buffs
-        return active.buffs.filter((buff) => buff.buff_name.toLowerCase().includes(keyword))
-    }, [active, keyword])
 
-    const sections = useMemo<BuffSection[]>(() => (active ? sectionsFor(active, activeBuffs) : []), [active, activeBuffs])
-    const activeIsCharacter = active ? active.type === 'character' : true
+    function editHref(group: BuffGroup, name: string): string {
+        const target = `/edit/buff-sets?entity=${encodeURIComponent(group === 'set' ? 'echo-set' : group)}&name=${encodeURIComponent(name)}`
+        return signedIn ? target : `/login?redirect=${encodeURIComponent(target)}`
+    }
+
+    function renderCard(entity: EntityCard) {
+        const icon = iconFor(entity.group, entity.name, entityIcons)
+        return (
+            <button
+                key={entity.key}
+                type="button"
+                className="wk-waterfall-card"
+                onClick={() => setPicked(entity.key)}
+            >
+                <span className="wk-wc-head">
+                    <span className="wk-wc-avatar">
+                        {icon ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={icon} alt="" loading="lazy" />
+                        ) : (
+                            entity.name.slice(0, 1)
+                        )}
+                    </span>
+                    <span className="wk-wc-title">
+                        <strong>{entity.name}</strong>
+                    </span>
+                    <WkGlyph name="chevron-right" className="wk-wc-chevron" />
+                </span>
+            </button>
+        )
+    }
 
     return (
-        <div className="wk-buffs">
-            <aside className="wk-buffs-side" aria-label="实体">
-                <div className="wk-buffs-side-controls">
-                    <WkSegmented
-                        value={typeFilter}
-                        onChange={(next) => {
-                            setTypeFilter(next)
-                            setActiveKey(null)
-                        }}
-                        ariaLabel="实体类型"
-                        options={TYPE_FILTERS}
-                    />
+        <>
+            <div className="wk-display-toolbar">
+                <label className="wk-display-search">
+                    <WkGlyph name="search" className="wk-display-search-icon" />
                     <WkInput
                         value={search}
                         onChange={(event) => setSearch(event.target.value)}
-                        placeholder="搜索实体或 Buff"
-                        aria-label="搜索实体或 Buff"
+                        placeholder="搜索实体"
+                        aria-label="搜索实体"
                     />
-                </div>
+                </label>
+            </div>
 
-                <div className="wk-buffs-entities">
-                    {pool.length === 0 ? (
-                        <p className="wk-meta" style={{ padding: '8px 6px' }}>
-                            没有匹配的实体
-                        </p>
-                    ) : (
-                        pool.map((entity) => {
-                            const icon = iconFor(entity.type, entity.name, entityIcons)
-                            const selected = active?.key === entity.key
-                            return (
-                                <button
-                                    key={entity.key}
-                                    type="button"
-                                    className="wk-buffs-entity"
-                                    data-active={selected}
-                                    aria-current={selected ? 'true' : undefined}
-                                    onClick={() => setActiveKey(entity.key)}
-                                >
-                                    <span className="wk-pcard-avatar" style={{ width: 26, height: 26, flexShrink: 0 }}>
-                                        {icon ? (
-                                            // eslint-disable-next-line @next/next/no-img-element
-                                            <img src={icon} alt="" loading="lazy" />
-                                        ) : null}
-                                    </span>
-                                    <span className="wk-buffs-entity-name" title={entity.name}>
-                                        {entity.name}
-                                    </span>
-                                    <span className="wk-buffs-entity-count">{entity.buffs.length}</span>
-                                </button>
-                            )
-                        })
-                    )}
+            {visible.length === 0 ? (
+                <div className="wk-display-empty">没有匹配的实体</div>
+            ) : (
+                <div className="wk-display-groups">
+                    {GROUP_ORDER.map((group) => {
+                        const items = visible.filter((entity) => entity.group === group)
+                        if (items.length === 0) return null
+                        return (
+                            <section className="wk-display-group" key={group}>
+                                <div className="wk-display-group-head">
+                                    <h2 className="wk-display-group-title">{GROUP_LABELS[group]}</h2>
+                                </div>
+                                <div className="wk-masonry">{items.map(renderCard)}</div>
+                            </section>
+                        )
+                    })}
                 </div>
-            </aside>
+            )}
 
-            <section className="wk-buffs-main">
-                {sections.length === 0 ? (
-                    <p className="wk-meta" style={{ padding: '24px 0' }}>
-                        {keyword ? `没有匹配「${search.trim()}」的实体或 Buff` : '这个类型下还没有收录任何 Buff'}
-                    </p>
-                ) : (
-                    sections.map((section) => (
-                        <div className="wk-buffs-piece" key={section.type}>
-                            <div className="wk-buffs-main-head">
-                                <span className="wk-pcard-avatar" style={{ width: 36, height: 36, flexShrink: 0 }}>
-                                    {iconFor(active?.type ?? section.type, active?.name ?? '', entityIcons) ? (
-                                        // eslint-disable-next-line @next/next/no-img-element
-                                        <img
-                                            src={iconFor(active?.type ?? section.type, active?.name ?? '', entityIcons)}
-                                            alt=""
-                                            loading="lazy"
-                                        />
-                                    ) : null}
-                                </span>
-                                <span className="wk-buffs-main-title">{active?.name}</span>
-                                <WkBadge>{section.label}</WkBadge>
-                                <span className="wk-meta">
-                                    {section.buffs.length} 条 Buff · {section.folders.length} 个文件夹
-                                </span>
+            <WkDialog
+                open={Boolean(pickedEntity)}
+                onClose={() => setPicked(null)}
+                width={760}
+                title={
+                    pickedEntity
+                        ? `${pickedEntity.name} · ${GROUP_LABELS[pickedEntity.group]}`
+                        : ''
+                }
+                footer={
+                    <>
+                        {pickedEntity && canEdit && (
+                            <Link
+                                href={editHref(pickedEntity.group, pickedEntity.name)}
+                                className="wk-btn wk-btn--primary wk-btn--sm"
+                            >
+                                编辑
+                            </Link>
+                        )}
+                        <WkButton variant="quiet" size="sm" onClick={() => setPicked(null)}>
+                            关闭
+                        </WkButton>
+                    </>
+                }
+            >
+                {pickedEntity && (
+                    <div className="wk-detail-list">
+                        {pickedMeta && <p className="wk-detail-line">{pickedMeta}</p>}
+                        {pickedEntity.buffs.length === 0 ? (
+                            <div className="wk-detail-block">
+                                <p className="wk-detail-line">暂无 Buff</p>
                             </div>
-
-                            <div className="wk-buffs-groove">
-                                {section.folders.length === 0 ? (
-                                    <p className="wk-meta">这个件套还没有收录 Buff</p>
-                                ) : section.folders.length === 1 && section.folders[0].name === section.bareName ? (
-                                    // 文件夹名就是「套装名 + N件」时不再重复画标题（段标题栏已经写明），
-                                    // 但这一层卡片保留：Buff 仍然装在一张卡里，不是一个浮在凹槽上的网格
-                                    <article className="wk-folder-card">
-                                        <div className="wk-buff-grid">
-                                            {section.folders[0].buffs.map((buff) => (
-                                                <BuffCard
-                                                    key={buff.id ?? buff.buff_name}
-                                                    buff={buff}
-                                                    isCharacter={activeIsCharacter}
-                                                    entityName={active?.name ?? ''}
-                                                />
-                                            ))}
+                        ) : pickedEntity.group === 'set' ? (
+                            ([...new Set(pickedEntity.buffs.map((buff) => buff.entity_type))] as BuffEntityType[]).map(
+                                (type) => (
+                                    <div className="wk-detail-block" key={type}>
+                                        <div className="wk-detail-block-head">
+                                            <h3 className="wk-detail-block-title">
+                                                {BUFF_ENTITY_LABELS[type]}
+                                            </h3>
                                         </div>
-                                    </article>
-                                ) : (
-                                    section.folders.map((folder) => (
-                                        <article key={folder.name || '__root'} className="wk-folder-card">
-                                            <header className="wk-folder-head">
-                                                <span className="wk-folder-name" title={folder.name || undefined}>
-                                                    {folder.name || '未分组'}
-                                                </span>
-                                                <span className="wk-folder-count">{folder.buffs.length} 条</span>
-                                            </header>
-                                            <div className="wk-buff-grid">
-                                                {folder.buffs.map((buff) => (
+                                        <div className="wk-detail-buffs">
+                                            {pickedEntity.buffs
+                                                .filter((buff) => buff.entity_type === type)
+                                                .map((buff) => (
                                                     <BuffCard
-                                                        key={buff.id ?? buff.buff_name}
+                                                        key={buff.id ?? `${buff.entity_type}-${buff.buff_name}`}
                                                         buff={buff}
-                                                        isCharacter={activeIsCharacter}
-                                                        entityName={active?.name ?? ''}
+                                                        isCharacter={false}
+                                                        entityName={pickedEntity.name}
                                                     />
                                                 ))}
-                                            </div>
-                                        </article>
-                                    ))
-                                )}
+                                        </div>
+                                    </div>
+                                )
+                            )
+                        ) : (
+                            <div className="wk-detail-buffs">
+                                {pickedEntity.buffs.map((buff) => (
+                                    <BuffCard
+                                        key={buff.id ?? `${buff.entity_type}-${buff.buff_name}`}
+                                        buff={buff}
+                                        isCharacter={pickedIsCharacter}
+                                        entityName={pickedEntity.name}
+                                    />
+                                ))}
                             </div>
-                        </div>
-                    ))
+                        )}
+                    </div>
                 )}
-            </section>
-        </div>
+            </WkDialog>
+        </>
     )
 }
 

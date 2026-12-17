@@ -1,13 +1,11 @@
 'use client'
 
-// 声骸 info 可视化编辑器：头部 / 所属套装 / 技能描述 + 倍率表（含逐行伤害类型）。
-import { Icon } from '@iconify/react'
-import { WkBadge, WkButton, WkField, WkInput, WkTextarea } from '@/design'
+// 声骸 info 编辑器：基础 / 所属套装 / 技能与倍率。
+import WkGlyph from '@/components/wk/wk-glyph'
+import { WkButton, WkField, WkInput, WkTextarea } from '@/design'
 import type { EchoInfo } from '@/lib/upstream/types'
 import {
     DamageTypePicker,
-    EditorSection,
-    EntityHead,
     moveAt,
     patchAt,
     RowTools,
@@ -24,8 +22,6 @@ function alignedDamageTypes(info: EchoInfo): string[][] {
 }
 
 export default function EntityInfoEchoEditor({
-    name,
-    icon,
     info,
     onChange,
     disabled
@@ -77,78 +73,80 @@ export default function EntityInfoEchoEditor({
     }
 
     return (
-        <div className="wk-ei-editor">
-            <EntityHead
-                name={name}
-                icon={icon}
-                badges={
-                    <>
-                        <WkBadge tone="accent">COST {info.cost}</WkBadge>
-                        {info.groups.length > 0 ? <WkBadge>{info.groups.length} 个套装</WkBadge> : null}
-                    </>
-                }
-            >
-                <WkField label="COST">
-                    <WkInput
-                        type="number"
-                        min={0}
-                        value={info.cost}
-                        disabled={disabled}
-                        onChange={(event) => patch({ cost: Number(event.target.value) || 0 })}
-                    />
-                </WkField>
-            </EntityHead>
+        <div className="wk-fx-inner">
+            <section className="wk-fx-card">
+                <h2 className="wk-fx-card-title">基础</h2>
+                <div className="wk-fx-grid">
+                    <WkField label="COST">
+                        <WkInput
+                            type="number"
+                            min={0}
+                            value={info.cost}
+                            disabled={disabled}
+                            onChange={(event) => patch({ cost: Number(event.target.value) || 0 })}
+                        />
+                    </WkField>
+                </div>
+            </section>
 
-            <EditorSection
-                title={`所属套装（${info.groups.length}）`}
-                aside={
-                    <WkButton
-                        size="sm"
-                        variant="quiet"
-                        disabled={disabled}
-                        onClick={() => patch({ groups: [...info.groups, ''] })}
-                    >
-                        <Icon icon="mdi:plus" width={14} height={14} aria-hidden="true" />
-                        添加套装
-                    </WkButton>
-                }
-            >
-                {info.groups.length === 0 ? (
-                    <p className="wk-ei-empty-inline">该声骸没有所属套装。</p>
-                ) : (
-                    <div className="wk-ei-chip-list">
+            <section className="wk-fx-card">
+                <div className="wk-fx-card-head">
+                    <h2 className="wk-fx-card-title">所属套装</h2>
+                    <div className="wk-fx-card-actions">
+                        <WkButton
+                            size="sm"
+                            disabled={disabled}
+                            leading={<WkGlyph name="plus" className="wk-nav-icon" />}
+                            onClick={() => patch({ groups: [...info.groups, ''] })}
+                        >
+                            添加套装
+                        </WkButton>
+                    </div>
+                </div>
+                {info.groups.length > 0 && (
+                    <div className="wk-fx-slots">
                         {info.groups.map((group, index) => (
-                            <div className="wk-ei-chip" key={index}>
-                                <WkInput
-                                    value={group}
-                                    placeholder="套装名称"
-                                    aria-label={`套装 ${index + 1}`}
-                                    disabled={disabled}
-                                    onChange={(event) =>
-                                        patch({
-                                            groups: patchAt(info.groups, index, event.target.value)
-                                        })
-                                    }
-                                />
-                                <RowTools
-                                    index={index}
-                                    length={info.groups.length}
-                                    disabled={disabled}
-                                    removeLabel="删除套装"
-                                    onMove={(from, offset) =>
-                                        patch({ groups: moveAt(info.groups, from, from + offset) })
-                                    }
-                                    onRemove={(from) =>
-                                        patch({ groups: info.groups.filter((_, i) => i !== from) })
-                                    }
-                                />
+                            <div key={index} className="wk-fx-item">
+                                <div className="wk-fx-item-head">
+                                    <span className="wk-fx-item-title">{group || '未命名套装'}</span>
+                                    <div className="wk-fx-item-actions">
+                                        <RowTools
+                                            index={index}
+                                            length={info.groups.length}
+                                            disabled={disabled}
+                                            removeLabel="删除套装"
+                                            onMove={(from, offset) =>
+                                                patch({
+                                                    groups: moveAt(info.groups, from, from + offset)
+                                                })
+                                            }
+                                            onRemove={(from) =>
+                                                patch({
+                                                    groups: info.groups.filter((_, i) => i !== from)
+                                                })
+                                            }
+                                        />
+                                    </div>
+                                </div>
+                                <WkField label="套装名称">
+                                    <WkInput
+                                        value={group}
+                                        disabled={disabled}
+                                        onChange={(event) =>
+                                            patch({
+                                                groups: patchAt(info.groups, index, event.target.value)
+                                            })
+                                        }
+                                    />
+                                </WkField>
                             </div>
                         ))}
                     </div>
                 )}
-            </EditorSection>
+            </section>
 
-            <EditorSection title="声骸技能">
+            <section className="wk-fx-card">
+                <h2 className="wk-fx-card-title">声骸技能</h2>
                 <WkField label="技能描述">
                     <WkTextarea
                         value={info.skill.desc}
@@ -159,84 +157,93 @@ export default function EntityInfoEchoEditor({
                     />
                 </WkField>
 
-                <div className="wk-ei-subhead">
-                    <span className="wk-ei-subtitle">倍率表</span>
-                    <span className="wk-ei-note">每行伤害类型必填，且数量与倍率行一致</span>
-                    <WkButton size="sm" variant="quiet" disabled={disabled} onClick={addValueRow}>
-                        <Icon icon="mdi:plus" width={14} height={14} aria-hidden="true" />
-                        添加倍率行
-                    </WkButton>
+                <div className="wk-fx-card-head">
+                    <h3 className="wk-fx-card-title">倍率</h3>
+                    <div className="wk-fx-card-actions">
+                        <WkButton
+                            size="sm"
+                            disabled={disabled}
+                            leading={<WkGlyph name="plus" className="wk-nav-icon" />}
+                            onClick={addValueRow}
+                        >
+                            添加倍率行
+                        </WkButton>
+                    </div>
                 </div>
 
-                {info.skill.values.length === 0 ? (
-                    <p className="wk-ei-empty-inline">暂无倍率行。</p>
-                ) : (
-                    <div className="wk-ei-values">
-                        <div className="wk-ei-value-row wk-ei-value-row--echo wk-ei-value-head">
-                            <span>#</span>
-                            <span>名称</span>
-                            <span>数值</span>
-                            <span>属性</span>
-                            <span>伤害类型</span>
-                            <span />
-                        </div>
+                {info.skill.values.length > 0 && (
+                    <div className="wk-fx-slots">
                         {info.skill.values.map((row, rowIndex) => (
-                            <div
-                                className="wk-ei-value-row wk-ei-value-row--echo"
-                                key={rowIndex}
-                            >
-                                <span className="wk-ei-row-index">{rowIndex + 1}</span>
-                                <WkInput
-                                    value={row[0]}
-                                    aria-label={`倍率行 ${rowIndex + 1} 名称`}
-                                    disabled={disabled}
-                                    onChange={(event) => setValueField(rowIndex, 0, event.target.value)}
-                                />
-                                <WkInput
-                                    value={row[1]}
-                                    aria-label={`倍率行 ${rowIndex + 1} 数值`}
-                                    disabled={disabled}
-                                    onChange={(event) => setValueField(rowIndex, 1, event.target.value)}
-                                />
-                                <WkInput
-                                    value={row[2]}
-                                    aria-label={`倍率行 ${rowIndex + 1} 属性`}
-                                    disabled={disabled}
-                                    onChange={(event) => setValueField(rowIndex, 2, event.target.value)}
-                                />
-                                <DamageTypePicker
-                                    label={`倍率行 ${rowIndex + 1} 伤害类型`}
-                                    value={
-                                        alignedDamageTypes(info)[rowIndex] ??
-                                        (row[2] ? ['其它类型伤害'] : [])
-                                    }
-                                    disabled={disabled}
-                                    onChange={(next) =>
-                                        patch({
-                                            skill: {
-                                                ...info.skill,
-                                                damageTypes: patchAt(
-                                                    alignedDamageTypes(info),
-                                                    rowIndex,
-                                                    next
-                                                )
+                            <div key={rowIndex} className="wk-fx-rule">
+                                <div className="wk-fx-item-head">
+                                    <span className="wk-fx-item-title">倍率 {rowIndex + 1}</span>
+                                    <div className="wk-fx-item-actions">
+                                        <RowTools
+                                            index={rowIndex}
+                                            length={info.skill.values.length}
+                                            disabled={disabled}
+                                            removeLabel="删除倍率行"
+                                            onMove={moveValueRow}
+                                            onRemove={removeValueRow}
+                                        />
+                                    </div>
+                                </div>
+                                <div className="wk-fx-grid">
+                                    <WkField label="名称">
+                                        <WkInput
+                                            value={row[0]}
+                                            disabled={disabled}
+                                            onChange={(event) =>
+                                                setValueField(rowIndex, 0, event.target.value)
                                             }
-                                        })
-                                    }
-                                />
-                                <RowTools
-                                    index={rowIndex}
-                                    length={info.skill.values.length}
-                                    disabled={disabled}
-                                    removeLabel="删除倍率行"
-                                    onMove={moveValueRow}
-                                    onRemove={removeValueRow}
-                                />
+                                        />
+                                    </WkField>
+                                    <WkField label="数值">
+                                        <WkInput
+                                            value={row[1]}
+                                            disabled={disabled}
+                                            onChange={(event) =>
+                                                setValueField(rowIndex, 1, event.target.value)
+                                            }
+                                        />
+                                    </WkField>
+                                    <WkField label="属性">
+                                        <WkInput
+                                            value={row[2]}
+                                            disabled={disabled}
+                                            onChange={(event) =>
+                                                setValueField(rowIndex, 2, event.target.value)
+                                            }
+                                        />
+                                    </WkField>
+                                    <WkField label="伤害类型">
+                                        <DamageTypePicker
+                                            label={`倍率行 ${rowIndex + 1} 伤害类型`}
+                                            value={
+                                                alignedDamageTypes(info)[rowIndex] ??
+                                                (row[2] ? ['其它类型伤害'] : [])
+                                            }
+                                            disabled={disabled}
+                                            onChange={(next) =>
+                                                patch({
+                                                    skill: {
+                                                        ...info.skill,
+                                                        damageTypes: patchAt(
+                                                            alignedDamageTypes(info),
+                                                            rowIndex,
+                                                            next
+                                                        )
+                                                    }
+                                                })
+                                            }
+                                        />
+                                    </WkField>
+                                </div>
                             </div>
                         ))}
                     </div>
                 )}
-            </EditorSection>
+            </section>
         </div>
     )
 }

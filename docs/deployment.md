@@ -118,3 +118,9 @@ on conflict do nothing;
 | --- | ---------------- |
 | 1   | `pnpm lint`      |
 | 2   | `pnpm check:all` |
+
+
+## 数据总控快照表（增量）
+
+- 已有数据库执行 `supabase/migrations/state-snapshots.sql`，创建 `edit_state_snapshot`（标准词条集 / 实体信息独立快照，仅管理员可读写）。
+- 全新部署由 `supabase/migrations/init.sql` 一并创建。

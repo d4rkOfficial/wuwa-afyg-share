@@ -61,9 +61,14 @@ const KIND_CLS = {
 
 type DiffTab = 'added' | 'removed' | 'modified'
 
-export default function BuffSnapshotPanel() {
+export default function BuffSnapshotPanel({
+    open,
+    onClose
+}: {
+    open: boolean
+    onClose: () => void
+}) {
     const router = useRouter()
-    const [open, setOpen] = useState(false)
     const [snapshots, setSnapshots] = useState<BuffSnapshotView[]>([])
     const [selectedId, setSelectedId] = useState<string | null>(null)
     const [note, setNote] = useState('')
@@ -80,10 +85,8 @@ export default function BuffSnapshotPanel() {
     const [confirmSquash, setConfirmSquash] = useState(false)
 
     const hasRoot = snapshots.some((s) => s.isRoot)
-    const latest = snapshots[snapshots.length - 1] ?? null
     const versionNo = new Map(snapshots.filter((s) => !s.isRoot).map((s, i) => [s.id, i + 1]))
     const labelOf = (s: BuffSnapshotView): string => (s.isRoot ? '根快照' : `v${versionNo.get(s.id) ?? '?'}`)
-    const latestName = latest ? latest.note.trim() || labelOf(latest) : ''
     const selected = snapshots.find((s) => s.id === selectedId) ?? null
 
     const diffCounts = diff
@@ -177,40 +180,26 @@ export default function BuffSnapshotPanel() {
         }
     }
 
-    useEffect(() => {
-        void loadList()
-    }, [])
-
-    // 与 WkDialog 同一套行为：Esc 关闭 + 打开期间锁住页面滚动
+    // 打开时加载快照链与最新差异；Esc 关闭 + 打开期间锁住页面滚动
     useEffect(() => {
         if (!open) return
-        const previousOverflow = document.body.style.overflow
-        document.body.style.overflow = 'hidden'
-        const onKeyDown = (event: KeyboardEvent) => {
-            if (isImeComposing(event)) return
-            if (event.key === 'Escape') setOpen(false)
-        }
-        document.addEventListener('keydown', onKeyDown)
-        return () => {
-            document.body.style.overflow = previousOverflow
-            document.removeEventListener('keydown', onKeyDown)
-        }
-    }, [open])
-
-    function openPanel() {
-        setOpen(true)
-        setAppendOpen(false)
-        setConfirmRestoreId(null)
-        setConfirmDeleteId(null)
-        setConfirmSquash(false)
-        setDiff(null)
         void (async () => {
             const list = await loadList()
             const id = list[list.length - 1]?.id
             if (id) loadDiff(id)
         })()
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         void fetchLatestVersion()
-    }
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (isImeComposing(event)) return
+            if (event.key === 'Escape') onClose()
+        }
+        document.addEventListener('keydown', onKeyDown)
+        return () => {
+            document.removeEventListener('keydown', onKeyDown)
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open])
 
     function onSaveSnapshot() {
         if (!note.trim()) {
@@ -229,48 +218,32 @@ export default function BuffSnapshotPanel() {
 
     return (
         <>
-            <button
-                onClick={openPanel}
-                className="wk-btn wk-btn--ghost max-w-56 min-w-0"
-                title={latest ? `快照 · 最新：${latest.note || labelOf(latest)}` : 'Buff 集快照（仅管理员）'}
-            >
-                <Icon icon="mdi:camera-outline" className="size-4 shrink-0" />
-                <span className="shrink-0">快照</span>
-                {latest && (
-                    <span
-                        className="ml-1 min-w-0 max-w-32 truncate rounded-sm border border-(--wk-line) bg-(--wk-input) px-1.5 py-0.5 text-[10px] text-(--wk-fg-3)"
-                        title={latest.note || labelOf(latest)}
-                    >
-                        {latestName}
-                    </span>
-                )}
-            </button>
-
             {open && (
                 /* 用设计系统的遮罩与弹层外壳：与「打开实体」一致（--wk-scrim 半透明底 + 细边浮层），
                    顺带拿到 Esc 关闭与滚动锁；之前手写的 bg-(--overlay) 引的是不存在的令牌，
                    等于没有遮罩，页面内容会透上来。 */
                 <div
-            className="wk wk-mask"
-            onPointerDown={(event) => {
-                if (event.target === event.currentTarget) setOpen(false)
-            }}
-        >
+                    className="wk wk-mask"
+                    style={{ zIndex: 80 }}
+                    onPointerDown={(event) => {
+                        if (event.target === event.currentTarget) onClose()
+                    }}
+                >
                     <div
                         className="wk-dialog"
                         style={{ width: 'min(96vw, 1040px)' }}
                         role="dialog"
                         aria-modal="true"
-                        aria-label="Buff 集快照"
+                        aria-label="Buff 集快照管理"
                         onClick={(event) => event.stopPropagation()}
                     >
                         <div className="flex shrink-0 items-center justify-between border-b border-(--wk-line) px-4 py-3">
-                            <span className="flex items-center gap-2 wk-title text-sm">
+                            <span className="flex items-center gap-2 wk-snap-title text-sm">
                                 <Icon icon="mdi:camera-outline" className="size-4 shrink-0 text-(--wk-accent-text)" />
-                                Buff 集快照
+                                Buff 集快照管理
                             </span>
                             <button
-                                onClick={() => setOpen(false)}
+                                onClick={onClose}
                                 className="rounded-sm p-1 text-(--wk-fg-3) hover:bg-(--wk-s2) hover:text-(--wk-fg)"
                             >
                                 <Icon icon="mdi:close" className="size-5" />
@@ -329,7 +302,7 @@ export default function BuffSnapshotPanel() {
                                 <div className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
                                     {snapshots.length === 0 && (
                                         <p className="px-2 py-6 text-center text-xs text-(--wk-fg-3)">
-                                            暂无快照，点击「追加快照」创建根
+                                            暂无快照
                                         </p>
                                     )}
                                     {[...snapshots].reverse().map((s) => {
@@ -389,7 +362,7 @@ export default function BuffSnapshotPanel() {
                             <section className="flex min-h-0 flex-col">
                                 {!selected ? (
                                     <div className="flex flex-1 items-center justify-center p-8 text-center text-xs text-(--wk-fg-3)">
-                                        选择左侧快照查看详情
+                                        选择快照
                                     </div>
                                 ) : (
                                     <>
@@ -459,7 +432,7 @@ export default function BuffSnapshotPanel() {
                                                     >
                                                         <Icon icon={tab.icon} className="size-3.5" />
                                                         {tab.label}
-                                                        <span className="wk-numeral opacity-70">{count}</span>
+                                                        <span className="wk-snap-num opacity-70">{count}</span>
                                                     </button>
                                                 )
                                             })}
@@ -561,13 +534,13 @@ export default function BuffSnapshotPanel() {
                                 className="absolute inset-0 bg-(--wk-scrim)"
                                 onPointerDown={() => setConfirmSquash(false)}
                             />
-                            <div className="relative w-full max-w-sm wk-panel p-5">
+                            <div className="relative w-full max-w-sm wk-snap-confirm p-5">
                                 <div className="wk-section">
                                     <Icon icon="mdi:call-merge" className="size-5 shrink-0 text-(--wk-warn)" />
-                                    <h3 className="wk-title text-sm">合并快照到根？</h3>
+                                    <h3 className="wk-snap-title text-sm">合并快照到根？</h3>
                                 </div>
                                 <p className="mt-2 text-sm text-(--wk-fg-3)">
-                                    以最新快照的重建状态替换根基准，清空全部 <span className="wk-numeral">{versionNo.size}</span>{' '}
+                                    以最新快照的重建状态替换根基准，清空全部 <span className="wk-snap-num">{versionNo.size}</span>{' '}
                                     个版本节点。当前 Buff 集不变。
                                 </p>
                                 <div className="mt-4 flex justify-end gap-2">

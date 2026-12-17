@@ -4,8 +4,8 @@
 // 只做展示与交互，不引入新的字段：所有控件都只改已有 key 的值 / 数组项。
 import type { ReactNode } from 'react'
 import { Icon } from '@iconify/react'
-import { WkIconButton } from '@/design'
-import { DAMAGE_TYPES, DAMAGE_TYPE_SHORT } from '@/lib/upstream/game-terms'
+import WkGlyph from '@/components/wk/wk-glyph'
+import { WkIconButton, WkInput } from '@/design'
 
 /** @desc 四类编辑器共用的只读头部信息（图标来自 info 接口，不参与保存） */
 export interface EntityEditorCommonProps {
@@ -112,38 +112,35 @@ export function RowTools({
         >
             <WkIconButton
                 size="sm"
-                variant="quiet"
                 label="上移"
                 disabled={disabled || index === 0}
                 onClick={() => onMove(index, -1)}
             >
-                <Icon icon="mdi:arrow-up" width={14} height={14} aria-hidden="true" />
+                <WkGlyph name="up" className="wk-nav-icon" />
             </WkIconButton>
             <WkIconButton
                 size="sm"
-                variant="quiet"
                 label="下移"
                 disabled={disabled || index === length - 1}
                 onClick={() => onMove(index, 1)}
             >
-                <Icon icon="mdi:arrow-down" width={14} height={14} aria-hidden="true" />
+                <WkGlyph name="down" className="wk-nav-icon" />
             </WkIconButton>
             <WkIconButton
                 size="sm"
-                variant="quiet"
+                variant="danger"
                 label={removeLabel}
                 disabled={disabled}
                 onClick={() => onRemove(index)}
             >
-                <Icon icon="mdi:trash-can-outline" width={14} height={14} aria-hidden="true" />
+                <WkGlyph name="trash" className="wk-nav-icon" />
             </WkIconButton>
         </span>
     )
 }
 
 /**
- * @desc 伤害类型多选：一行倍率一个。可以全部取消 = 该倍率不是伤害；
- *  白名单来自 spec/03，与 schema.ts 的 DAMAGE_TYPES 同源。
+ * @desc 伤害类型自由填写：多个值用逗号/顿号分隔；留空表示非伤害，不限制取值。
  */
 export function DamageTypePicker({
     value,
@@ -156,43 +153,19 @@ export function DamageTypePicker({
     disabled?: boolean
     label: string
 }) {
-    const chips = value.length > 0 ? value : ['非伤害']
     return (
-        <details className="wk-ei-damage">
-            <summary
-                className="wk-ei-damage-summary"
-                aria-label={`${label}（可留空 = 非伤害）`}
-                title={`${label}（可留空 = 非伤害）`}
-            >
-                {chips.map((damageType) => (
-                    <span key={damageType} className="wk-ei-dtype-chip">
-                        {damageType === '非伤害' ? '非伤害' : (DAMAGE_TYPE_SHORT[damageType] ?? damageType)}
-                    </span>
-                ))}
-                <Icon icon="mdi:chevron-down" width={12} height={12} className="wk-ei-damage-chevron" aria-hidden="true" />
-            </summary>
-            <div className="wk-ei-damage-panel">
-                <div className="wk-ei-damage-title">{label} · 可留空 = 非伤害</div>
-                {DAMAGE_TYPES.map((damageType) => {
-                    const on = value.includes(damageType)
-                    return (
-                        <label key={damageType} className="wk-ei-check">
-                            <input
-                                type="checkbox"
-                                checked={on}
-                                disabled={disabled}
-                                onChange={() => {
-                                    const next = on
-                                        ? value.filter((item) => item !== damageType)
-                                        : [...value, damageType]
-                                    onChange(next)
-                                }}
-                            />
-                            <span>{damageType}</span>
-                        </label>
-                    )
-                })}
-            </div>
-        </details>
+        <WkInput
+            value={value.join('、')}
+            aria-label={label}
+            disabled={disabled}
+            onChange={(event) =>
+                onChange(
+                    event.target.value
+                        .split(/[，,、]/)
+                        .map((item) => item.trim())
+                        .filter(Boolean)
+                )
+            }
+        />
     )
 }

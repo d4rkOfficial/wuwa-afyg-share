@@ -1,22 +1,16 @@
 'use client'
 
-// 实体信息展示：四类实体网格 + 居中弹窗查看当前生效 info；可编辑用户可直接进编辑页。
+// 实体信息展示：搜索 + 类型分类小标题瀑布流；详情在弹窗中查看，再从弹窗进入单实体编辑页。
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
-import { Icon } from '@iconify/react'
-import { WkBadge, WkButton, WkDialog, WkInput, WkSegmented } from '@/design'
+import WkGlyph from '@/components/wk/wk-glyph'
+import { WkBadge, WkButton, WkDialog, WkInput } from '@/design'
 import RichText from '@/components/wk/rich-text'
 import type { ToolListEntry } from '@/lib/upstream'
 import type { GameEntity, CharacterInfo, WeaponInfo, EchoInfo, EchoSetInfo } from '@/lib/upstream/types'
 
-const TYPES: Array<{ value: GameEntity; label: string }> = [
-    { value: 'character', label: '角色' },
-    { value: 'weapon', label: '武器' },
-    { value: 'echo', label: '声骸' },
-    { value: 'echo-set', label: '套装' }
-]
-const LABELS: Record<GameEntity, string> = { character: '角色', weapon: '武器', echo: '声骸', 'echo-set': '套装' }
-type SourceFilter = 'all' | 'covered' | 'default'
+const TYPE_ORDER: GameEntity[] = ['character', 'weapon', 'echo', 'echo-set']
+const LABELS: Record<GameEntity, string> = { character: '角色', weapon: '武器', echo: '声骸', 'echo-set': '声骸套装' }
 
 interface OverrideRow {
     entity_type: GameEntity
@@ -29,18 +23,10 @@ interface InfoResponse {
     error?: string
 }
 
-const metaOf = (type: GameEntity, item: ToolListEntry): string => {
-    if (type === 'character') return [item.star ? `${item.star} 星` : '', item.element, item.weaponType].filter(Boolean).join(' · ')
-    if (type === 'weapon') return [item.star ? `${item.star} 星` : '', item.weaponType].filter(Boolean).join(' · ')
-    if (type === 'echo') return [item.cost !== undefined ? `${item.cost}C` : '', (item.sets ?? []).join('、')].filter(Boolean).join(' · ')
-    return (item.pieces ?? []).length > 0 ? `${(item.pieces ?? []).join('、')} 件套` : ''
-}
-
 export default function EntityInfosBrowser({
     lists,
     listErrors,
     icons,
-    overrides,
     canEdit,
     signedIn
 }: {
@@ -51,41 +37,33 @@ export default function EntityInfosBrowser({
     canEdit: boolean
     signedIn: boolean
 }) {
-    const [type, setType] = useState<GameEntity>('character')
     const [search, setSearch] = useState('')
-    const [source, setSource] = useState<SourceFilter>('all')
-    const [picked, setPicked] = useState<string | null>(null)
+    const [picked, setPicked] = useState<{ type: GameEntity; name: string } | null>(null)
     const [detail, setDetail] = useState<InfoResponse | null>(null)
     const [loading, setLoading] = useState(false)
     const [error, setError] = useState<string | null>(null)
 
-    const overrideMap = useMemo(() => {
-        const map: Record<GameEntity, Record<string, string>> = { character: {}, weapon: {}, echo: {}, 'echo-set': {} }
-        for (const row of overrides) if (map[row.entity_type]) map[row.entity_type][row.entity_name] = row.updated_at
-        return map
-    }, [overrides])
-
-    const items = useMemo(() => {
-        const seen = new Set<string>()
-        const base = [...(lists[type] ?? [])]
-        const extras = Object.keys(overrideMap[type])
-            .filter((name) => !base.some((item) => item.name === name))
-            .sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'))
-            .map((name) => ({ name }) as ToolListEntry)
+    const groups = useMemo(() => {
         const keyword = search.trim().toLowerCase()
-        return [...base, ...extras].filter((item) => {
-            if (!item.name || seen.has(item.name)) return false
-            seen.add(item.name)
-            if (keyword && !item.name.toLowerCase().includes(keyword)) return false
-            const covered = Boolean(overrideMap[type][item.name])
-            if (source === 'covered') return covered
-            if (source === 'default') return !covered
-            return true
+        return TYPE_ORDER.map((type) => {
+            const seen = new Set<string>()
+            const items: ToolListEntry[] = []
+            for (const item of lists[type] ?? []) {
+                if (!item.name || seen.has(item.name)) continue
+                seen.add(item.name)
+                items.push(item)
+            }
+            const visible = items
+                .filter((item) => !keyword || item.name.toLowerCase().includes(keyword))
+                .sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN'))
+            return { type, items: visible }
         })
-    }, [lists, type, search, source, overrideMap])
+    }, [lists, search])
+
+    const visibleCount = groups.reduce((total, group) => total + group.items.length, 0)
 
     async function open(typeValue: GameEntity, name: string) {
-        setPicked(name)
+        setPicked({ type: typeValue, name })
         setDetail(null)
         setError(null)
         setLoading(true)
@@ -106,65 +84,64 @@ export default function EntityInfosBrowser({
         return signedIn ? target : `/login?redirect=${encodeURIComponent(target)}`
     }
 
+    const listErrorText = TYPE_ORDER.map((type) => listErrors[type]).find(Boolean)
+
     return (
         <div className="wk-ei-browser">
-            <div className="wk-ei-browser-toolbar wk-toolbar-card">
-                <WkSegmented value={type} onChange={(next) => { setType(next); setPicked(null) }} ariaLabel="实体类型" options={TYPES} />
-                <WkInput
-                    value={search}
-                    onChange={(event) => setSearch(event.target.value)}
-                    placeholder="搜索实体名称"
-                    aria-label="搜索实体名称"
-                    style={{ flex: 1, minWidth: 140, maxWidth: 280 }}
-                />
-                <WkSegmented
-                    value={source}
-                    onChange={setSource}
-                    ariaLabel="来源筛选"
-                    options={[
-                        { value: 'all', label: '全部' },
-                        { value: 'covered', label: '已覆盖' },
-                        { value: 'default', label: '默认' }
-                    ]}
-                />
-                <span className="wk-meta">{items.length} 个</span>
+            <div className="wk-display-toolbar">
+                <label className="wk-display-search">
+                    <WkGlyph name="search" className="wk-display-search-icon" />
+                    <WkInput
+                        value={search}
+                        onChange={(event) => setSearch(event.target.value)}
+                        placeholder="搜索实体"
+                        aria-label="搜索实体"
+                    />
+                </label>
             </div>
 
-            {listErrors[type] && <p className="wk-meta">上游数据暂不可用：{listErrors[type]}</p>}
+            {listErrorText && <p className="wk-meta">上游列表加载失败：{listErrorText}</p>}
 
-            {items.length === 0 ? (
-                <div className="wk-empty wk-empty--card">
-                    <p>没有匹配的{LABELS[type]}</p>
-                    <p className="wk-meta">换个关键词或清除筛选</p>
-                </div>
+            {visibleCount === 0 ? (
+                <div className="wk-display-empty">没有匹配的实体</div>
             ) : (
-                <div className="wk-entity-grid">
-                    {items.map((item) => {
-                        const icon = icons[type][item.name]
-                        const covered = Boolean(overrideMap[type][item.name])
+                <div className="wk-display-groups">
+                    {groups.map(({ type, items }) => {
+                        if (items.length === 0) return null
                         return (
-                            <button
-                                key={item.name}
-                                type="button"
-                                className="wk-entity-card"
-                                data-active={picked === item.name}
-                                onClick={() => void open(type, item.name)}
-                            >
-                                <span className="wk-pcard-avatar" style={{ width: 40, height: 40 }}>
-                                    {icon ? (
-                                        // eslint-disable-next-line @next/next/no-img-element
-                                        <img src={icon} alt="" loading="lazy" />
-                                    ) : (
-                                        <Icon icon="mdi:cube-outline" className="wk-nav-icon" aria-hidden="true" />
-                                    )}
-                                </span>
-                                <span className="wk-entity-card-main">
-                                    <span className="wk-entity-card-name">{item.name}</span>
-                                    <span className="wk-entity-card-meta">{metaOf(type, item) || LABELS[type]}</span>
-                                </span>
-                                {covered && <WkBadge tone="accent">已覆盖</WkBadge>}
-                                <Icon icon="mdi:chevron-right" className="wk-nav-icon" aria-hidden="true" />
-                            </button>
+                            <section className="wk-display-group" key={type}>
+                                <div className="wk-display-group-head">
+                                    <h2 className="wk-display-group-title">{LABELS[type]}</h2>
+                                </div>
+                                <div className="wk-masonry">
+                                    {items.map((item) => {
+                                        const icon = icons[type]?.[item.name]
+                                        return (
+                                            <button
+                                                key={item.name}
+                                                type="button"
+                                                className="wk-waterfall-card"
+                                                onClick={() => void open(type, item.name)}
+                                            >
+                                                <span className="wk-wc-head">
+                                                    <span className="wk-wc-avatar">
+                                                        {icon ? (
+                                                            // eslint-disable-next-line @next/next/no-img-element
+                                                            <img src={icon} alt="" loading="lazy" />
+                                                        ) : (
+                                                            item.name.slice(0, 1)
+                                                        )}
+                                                    </span>
+                                                    <span className="wk-wc-title">
+                                                        <strong>{item.name}</strong>
+                                                    </span>
+                                                    <WkGlyph name="chevron-right" className="wk-wc-chevron" />
+                                                </span>
+                                            </button>
+                                        )
+                                    })}
+                                </div>
+                            </section>
                         )
                     })}
                 </div>
@@ -173,22 +150,13 @@ export default function EntityInfosBrowser({
             <WkDialog
                 open={picked !== null}
                 onClose={() => setPicked(null)}
-                title={
-                    <span className="wk-ei-dialog-title">
-                        {picked ?? ''}
-                        {detail && (
-                            <WkBadge tone={detail.source === 'workshop' ? 'accent' : 'default'}>
-                                {detail.source === 'workshop' ? '工坊覆盖' : '上游默认'}
-                            </WkBadge>
-                        )}
-                    </span>
-                }
+                title={picked ? `${picked.name} · ${LABELS[picked.type]}` : ''}
                 width={760}
                 footer={
                     <>
                         {picked && canEdit && (
-                            <Link href={editHref(type, picked)} className="wk-btn wk-btn--primary wk-btn--sm">
-                                {signedIn ? '去编辑' : '登录后编辑'}
+                            <Link href={editHref(picked.type, picked.name)} className="wk-btn wk-btn--primary wk-btn--sm">
+                                编辑
                             </Link>
                         )}
                         <WkButton variant="quiet" size="sm" onClick={() => setPicked(null)}>
@@ -202,13 +170,15 @@ export default function EntityInfosBrowser({
                     <div className="wk-ei-detail-error">
                         <p>{error}</p>
                         {picked && (
-                            <WkButton size="sm" onClick={() => void open(type, picked)}>
+                            <WkButton size="sm" onClick={() => void open(picked.type, picked.name)}>
                                 重试
                             </WkButton>
                         )}
                     </div>
                 )}
-                {detail && !loading && <InfoView type={type} info={detail.info} />}
+                {detail && !loading && (
+                    <InfoView type={picked?.type ?? 'character'} info={detail.info} />
+                )}
             </WkDialog>
         </div>
     )

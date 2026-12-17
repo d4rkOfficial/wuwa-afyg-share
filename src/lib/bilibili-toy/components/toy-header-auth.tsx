@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { Icon } from '@iconify/react'
+import WkGlyph from '@/components/wk/wk-glyph'
 import { getToyIdentity, type ToyIdentity } from '@/lib/bilibili-toy/toy-auth'
 
 /**
@@ -31,7 +31,7 @@ export default function ToyHeaderAuth() {
 
     return (
         <Link href="/login" className="wk-toplink" aria-label="登录" title="登录">
-            <Icon icon="mdi:login-variant" className="wk-nav-icon" aria-hidden="true" />
+            <WkGlyph name="login" className="wk-nav-icon" />
             <span className="wk-toplink-label">登录</span>
         </Link>
     )

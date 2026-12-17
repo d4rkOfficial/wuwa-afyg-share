@@ -1,15 +1,14 @@
 import '@/design/wk-overlay.css'
 import '@/design/wk-editor.css'
+import '@/design/wk-fx.css'
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
-import Link from 'next/link'
-import { Icon } from '@iconify/react'
-// 旧内部组件（词条部位编辑器）仍依赖这份样式，只在本路由加载
-import SubstatEditor from '@/components/wk/substat-editor'
+import SubstatFocusEditor from '@/components/wk/substat-focus-editor'
 import { WkContainer, WkRoot } from '@/design'
 import { createClient, hasEnv } from '@/lib/supabase/server'
 import { getViewerLocks } from '@/lib/edit-locks'
-import { getEntityIcons } from '@/lib/data/avatar-icons'
+import { createDefaultEchoPlan } from '@/lib/utils/echo-plan'
+import { fetchEntityList } from '@/lib/upstream'
 import type { StandardSubstatSetRow } from '@/lib/types/db'
 
 export const metadata: Metadata = {
@@ -18,7 +17,11 @@ export const metadata: Metadata = {
 
 export const dynamic = 'force-dynamic'
 
-export default async function EditSubstatSetsPage() {
+export default async function EditSubstatSetsPage({
+    searchParams
+}: {
+    searchParams: Promise<Record<string, string | string[] | undefined>>
+}) {
     if (!hasEnv()) {
         return (
             <WkRoot>
@@ -29,38 +32,42 @@ export default async function EditSubstatSetsPage() {
         )
     }
 
+    const query = await searchParams
+    const name = typeof query.name === 'string' ? query.name.trim() : ''
+    if (!name) redirect('/substat-sets')
+
     const supabase = await createClient()
     const {
         data: { user }
     } = await supabase.auth.getUser()
-    if (!user) redirect('/login?redirect=/edit/substat-sets')
+    if (!user) {
+        const target = `/edit/substat-sets?name=${encodeURIComponent(name)}`
+        redirect(`/login?redirect=${encodeURIComponent(target)}`)
+    }
 
-    const { isAdmin, locks } = await getViewerLocks()
-
-    const { data } = await supabase
-        .from('standard_substat_sets')
-        .select('id, character_name, plan, note, updated_at')
-        .order('character_name', { ascending: true })
-    const rows = (data ?? []) as StandardSubstatSetRow[]
-    // 添加角色弹窗里的头像（上游挂了降级成通用圆点，不影响编辑）
-    const characterIcons = (await getEntityIcons()).character
+    const [{ data }, { isAdmin, locks }, characterResult] = await Promise.all([
+        supabase
+            .from('standard_substat_sets')
+            .select('id, character_name, plan, note, updated_at')
+            .eq('character_name', name)
+            .maybeSingle(),
+        getViewerLocks(),
+        fetchEntityList('character').catch(() => ({ items: [] }))
+    ])
+    const row = (data as StandardSubstatSetRow | null) ?? undefined
+    const validName = characterResult.items.some((item) => item.name === name)
+    if (!validName) redirect('/substat-sets')
 
     return (
-        /* 工作台整页不滚：高度锁在一屏内，只有编辑区内部滚动（标签栏钉顶、保存条钉底） */
         <WkRoot className="wk-workbench">
             <WkContainer className="wk-workbench-in">
-                <div className="wk-edit-top wk-edit-top--compact">
-                    <Link href="/substat-sets" className="wk-edit-back wk-edit-back--icon" aria-label="返回标准词条集" title="返回标准词条集">
-                        <Icon icon="mdi:arrow-left" className="wk-nav-icon" aria-hidden="true" />
-                    </Link>
-                </div>
                 <div className="wk-workbench-body">
-                    <SubstatEditor
-                        rows={rows}
+                    <SubstatFocusEditor
+                        characterName={name}
+                        initialRow={row}
+                        initialPlan={createDefaultEchoPlan()}
                         isAdmin={isAdmin}
-                        substatLocks={locks.substatLocks}
-                        characterIcons={characterIcons}
-                        title={isAdmin ? '标准词条集管理' : '标准词条集编辑'}
+                        locked={Boolean(locks.substatLocks[name])}
                         globalLocked={locks.substatSetsLocked}
                     />
                 </div>

@@ -2,17 +2,16 @@ import '@/design/wk-overlay.css'
 import '@/design/wk-editor.css'
 // 实体 info 工作台自有样式（列表 / 编辑器 / 保存条），只在本路由加载
 import '@/design/wk-entity-info.css'
+import '@/design/wk-fx.css'
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
-import Link from 'next/link'
-import { Icon } from '@iconify/react'
 import EntityInfoEditor, { type EntityInfoOverrideRow } from '@/components/admin/entity-info-editor'
 import { WkContainer, WkRoot } from '@/design'
 import { getViewerLocks, isScopeUnlocked } from '@/lib/edit-locks'
 import { getEntityIcons } from '@/lib/data/avatar-icons'
 import { createClient, hasEnv } from '@/lib/supabase/server'
 import { fetchEntityList, type ToolListEntry } from '@/lib/upstream'
-import { GAME_ENTITIES, type GameEntity } from '@/lib/upstream/types'
+import { GAME_ENTITIES, isGameEntity, type GameEntity } from '@/lib/upstream/types'
 
 export const metadata: Metadata = {
     title: '实体数据管理'
@@ -48,6 +47,7 @@ export default async function EditEntityInfosPage({
 
     const query = await searchParams
     const initial = parseInitial(query)
+    if (!initial.name || !initial.entity || !isGameEntity(initial.entity)) redirect('/entity-infos')
     const supabase = await createClient()
     const {
         data: { user }
@@ -115,11 +115,6 @@ export default async function EditEntityInfosPage({
         /* 工作台整页不滚：只有左侧列表和右侧编辑区内部滚动 */
         <WkRoot className="wk-workbench">
             <WkContainer className="wk-workbench-in">
-                <div className="wk-edit-top wk-edit-top--compact">
-                    <Link href="/entity-infos" className="wk-edit-back wk-edit-back--icon" aria-label="返回实体信息" title="返回实体信息">
-                        <Icon icon="mdi:arrow-left" className="wk-nav-icon" aria-hidden="true" />
-                    </Link>
-                </div>
                 <div className="wk-workbench-body">
                     <EntityInfoEditor
                         lists={lists}
@@ -134,6 +129,7 @@ export default async function EditEntityInfosPage({
                         title={isAdmin ? '实体数据管理' : '实体数据查看'}
                         initialEntity={initial.entity}
                         initialName={initial.name}
+                        focus
                     />
                 </div>
             </WkContainer>

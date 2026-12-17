@@ -1018,3 +1018,9 @@
         padding: 8px 10px;
     }
 }
+
+
+/* 单实体专注模式：隐藏实体列表后主编辑区占满整行 */
+.wk-ei-body--focus .wk-ei-main {
+    width: 100%;
+}

@@ -4,15 +4,15 @@
 // 结构对齐 Buff 编辑台：左侧是**五个声骸部位**的列表，右侧是选中部位的编辑框，
 // 底部一条保存条。角色名来自「添加角色」，不再手输。
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Icon } from '@iconify/react'
 import SubstatSlotEditor from '@/components/admin/substat-slot-editor'
-import { WkBadge, WkButton, WkConfirm, WkIconButton, WkSpacer, wkToast } from '@/design'
-import { deleteSubstatSet, upsertSubstatSet } from '@/lib/actions/substat-sets'
+import WkGlyph from '@/components/wk/wk-glyph'
+import { WkButton, WkDropdown, WkIconButton, wkToast } from '@/design'
+import { upsertSubstatSet } from '@/lib/actions/substat-sets'
 import { setSubstatSetLock } from '@/lib/actions/edit-locks'
-import { ECHO_MAX_TOTAL_COST, SUBSTAT_TOTAL_COUNT, mainStatShort } from '@/lib/consts/echo-stats'
-import { countPlanSubstats, createEmptyEchoPlan, validateEchoPlan } from '@/lib/utils/echo-plan'
-import { timeAgo } from '@/lib/utils/format'
+import { mainStatShort } from '@/lib/consts/echo-stats'
+import { createDefaultEchoPlan, createEmptyEchoPlan, validateEchoPlan } from '@/lib/utils/echo-plan'
 import type { EchoPlan, EchoPlanSlot, StandardSubstatSetRow } from '@/lib/types/db'
 
 function snapshot(plan: EchoPlan): string {
@@ -22,36 +22,38 @@ function snapshot(plan: EchoPlan): string {
 export default function SubstatCharacterEditor({
     characterName,
     initialRow,
+    initialPlan,
     isAdmin,
     locked,
     globalLocked = false,
-    onDirtyChange,
-    onDeleted
+    onDirtyChange
 }: {
     characterName: string
     /** @desc 已保存的方案；没有就是新建 */
     initialRow?: StandardSubstatSetRow
+    /** @desc 未保存时用于初始化的默认方案（例如默认词条算法） */
+    initialPlan?: EchoPlan
     isAdmin: boolean
     /** @desc 该角色是否被条目级编辑锁锁住 */
     locked: boolean
     /** @desc 管理员是否把整张标准词条表（scope 级）锁了 */
     globalLocked?: boolean
     onDirtyChange?: (dirty: boolean) => void
+    /** @deprecated 方案不再整体删除；保留字段兼容旧调用 */
     onDeleted?: () => void
 }) {
     const router = useRouter()
     const [pending, startTransition] = useTransition()
 
-    const [plan, setPlan] = useState<EchoPlan>(() => initialRow?.plan ?? createEmptyEchoPlan())
-    const [baseline, setBaseline] = useState(() => snapshot(initialRow?.plan ?? createEmptyEchoPlan()))
+    const [plan, setPlan] = useState<EchoPlan>(() => initialRow?.plan ?? initialPlan ?? createDefaultEchoPlan())
+    const [baseline, setBaseline] = useState(() =>
+        snapshot(initialRow ? initialRow.plan : createEmptyEchoPlan())
+    )
     const [activeSlot, setActiveSlot] = useState(0)
-    const [confirmDelete, setConfirmDelete] = useState(false)
 
     const canWrite = isAdmin || (!locked && !globalLocked)
     const dirty = snapshot(plan) !== baseline
     const planCheck = useMemo(() => validateEchoPlan(plan), [plan])
-    const substatTotal = countPlanSubstats(plan)
-    const totalCost = plan.slots.reduce((sum, slot) => sum + slot.cost, 0)
 
     // 脏状态由「当前内容 vs 基线」推导，再同步给外层的标签栏（撤回到原样时也会回到干净态）
     const dirtyRef = useRef<boolean | null>(null)
@@ -88,21 +90,6 @@ export default function SubstatCharacterEditor({
         })
     }
 
-    function onDelete() {
-        startTransition(async () => {
-            const result = await deleteSubstatSet(characterName)
-            if (result.error) {
-                wkToast(result.error, 'error')
-                return
-            }
-            setConfirmDelete(false)
-            wkToast(`已删除「${characterName}」`, 'ok')
-            onDirtyChange?.(false)
-            onDeleted?.()
-            router.refresh()
-        })
-    }
-
     function onToggleLock() {
         startTransition(async () => {
             const result = await setSubstatSetLock(characterName, !locked)
@@ -116,126 +103,81 @@ export default function SubstatCharacterEditor({
     }
 
     return (
-        <>
-            <div className="wk-substat-shell">
-                <aside className="wk-substat-side">
-                    <div className="wk-substat-side-head">
-                        <div className="wk-substat-char" title={characterName}>
-                            {characterName}
-                        </div>
+        <div className="wk-fx-shell">
+                <header className="wk-fx-top">
+                    <Link href="/substat-sets" className="wk-fx-back" aria-label="返回标准词条集" title="返回标准词条集">
+                        <WkGlyph name="arrow-left" className="wk-nav-icon" />
+                    </Link>
+                    <div className="wk-fx-top-main">
+                        <h1 className="wk-fx-title">{characterName}</h1>
                     </div>
-
-                    <div className="wk-substat-slots" role="listbox" aria-label="声骸部位">
-                        {plan.slots.map((slot, index) => {
-                            const active = index === activeSlot
-                            return (
-                                <button
-                                    key={index}
-                                    type="button"
-                                    role="option"
-                                    aria-selected={active}
-                                    className="wk-slot-item"
-                                    data-active={active}
-                                    onClick={() => setActiveSlot(index)}
-                                >
-                                    <span className="wk-slot-item-index">部位 {index + 1}</span>
-                                    <span className="wk-slot-item-cost" data-cost={slot.cost}>
-                                        {slot.cost}C
-                                    </span>
-                                    <span className="wk-slot-item-main">
-                                        {mainStatShort(slot.mainStat?.type) || '未选主词条'}
-                                    </span>
-                                    <span className="wk-slot-item-sub">{slot.substats.length} 条副词条</span>
-                                </button>
-                            )
-                        })}
-                    </div>
-
-                    <div className="wk-substat-side-foot">
+                    <div className="wk-fx-actions">
                         {isAdmin && (
                             <WkIconButton
                                 size="sm"
                                 variant="quiet"
-                                label={locked ? '解锁该角色（当前仅管理员可改）' : '锁定该角色（仅管理员可改）'}
+                                label={locked ? '解锁该角色' : '锁定该角色'}
                                 aria-pressed={locked}
                                 disabled={pending}
                                 onClick={onToggleLock}
                             >
-                                <Icon
-                                    icon={locked ? 'mdi:lock-outline' : 'mdi:lock-open-variant-outline'}
-                                    width={15}
-                                    height={15}
-                                    aria-hidden="true"
-                                />
+                                <WkGlyph name={locked ? 'lock' : 'unlock'} className="wk-nav-icon" />
                             </WkIconButton>
                         )}
-                        {initialRow && (
-                            <WkButton
-                                size="sm"
-                                variant="danger"
-                                disabled={pending || !canWrite}
-                                onClick={() => setConfirmDelete(true)}
-                            >
-                                {canWrite ? '删除方案' : '删除方案（仅管理员）'}
-                            </WkButton>
-                        )}
+                        <WkButton
+                            size="sm"
+                            variant="primary"
+                            onClick={onSave}
+                            disabled={pending || !dirty || !canWrite}
+                            title={!canWrite ? '当前为只读' : undefined}
+                        >
+                            {pending ? '保存中…' : '保存'}
+                        </WkButton>
                     </div>
-                </aside>
+                </header>
 
-                <div className="wk-substat-main">
-                    <div className="wk-substat-main-head">
-                        <WkBadge tone={totalCost <= ECHO_MAX_TOTAL_COST ? 'default' : 'danger'}>
-                            cost {totalCost}/{ECHO_MAX_TOTAL_COST}
-                        </WkBadge>
-                        <WkBadge tone={substatTotal === SUBSTAT_TOTAL_COUNT ? 'ok' : 'warn'}>
-                            副词条 {substatTotal}/{SUBSTAT_TOTAL_COUNT}
-                        </WkBadge>
-                        {!planCheck.ok && (
-                            <span className="wk-meta" style={{ color: 'var(--wk-danger)' }}>
-                                {planCheck.error}
-                            </span>
-                        )}
-                        <span className="wk-meta">
-                            {initialRow
-                                ? `更新于 ${timeAgo(initialRow.updated_at)}`
-                                : '新方案（未保存）'}
-                        </span>
+                <div className="wk-fx-scroll">
+                    <div className="wk-fx-inner">
+                        {!planCheck.ok && <p className="wk-fx-error">{planCheck.error}</p>}
+                        <section className="wk-fx-card wk-substat-mobile">
+                            <div className="wk-fx-card-head">
+                                <h2 className="wk-fx-card-title">部位</h2>
+                                <div className="wk-fx-card-actions">
+                                    <WkDropdown
+                                        size="sm"
+                                        width={240}
+                                        value={String(activeSlot)}
+                                        ariaLabel="选择声骸部位"
+                                        onChange={(next) => setActiveSlot(Number(next))}
+                                        options={plan.slots.map((slot, index) => ({
+                                            value: String(index),
+                                            label: `${index + 1} 号位 · ${mainStatShort(slot.mainStat?.type) || '未选主词条'} · ${slot.cost}C`
+                                        }))}
+                                    />
+                                </div>
+                            </div>
+                            <SubstatSlotEditor
+                                index={activeSlot}
+                                slot={plan.slots[activeSlot]}
+                                onChange={(next) => updateSlot(activeSlot, next)}
+                            />
+                        </section>
+                        <div className="wk-substat-pc">
+                            {plan.slots.map((slot, index) => (
+                                <section key={index} className="wk-fx-card">
+                                    <div className="wk-fx-card-head">
+                                        <h2 className="wk-fx-card-title">部位 {index + 1}</h2>
+                                    </div>
+                                    <SubstatSlotEditor
+                                        index={index}
+                                        slot={slot}
+                                        onChange={(next) => updateSlot(index, next)}
+                                    />
+                                </section>
+                            ))}
+                        </div>
                     </div>
-
-                    <SubstatSlotEditor
-                        index={activeSlot}
-                        slot={plan.slots[activeSlot]}
-                        onChange={(next) => updateSlot(activeSlot, next)}
-                    />
                 </div>
             </div>
-
-            <div className="wk-substat-savebar">
-                {canWrite ? (
-                    <WkBadge tone={dirty ? 'warn' : 'ok'}>{dirty ? '有未保存改动' : '已保存'}</WkBadge>
-                ) : (
-                    <span className="wk-meta" style={{ color: 'var(--wk-accent-text)' }}>
-                        {globalLocked
-                            ? '管理员设置了全实体锁定，仅管理员能改。'
-                            : '该实体已锁定，仅管理员能改。'}
-                    </span>
-                )}
-                <span className="wk-meta">{characterName}</span>
-                <WkSpacer />
-                <WkButton variant="primary" onClick={onSave} disabled={pending || !dirty || !canWrite}>
-                    {pending ? '保存中…' : canWrite ? '保存方案' : '保存方案（仅管理员）'}
-                </WkButton>
-            </div>
-
-            <WkConfirm
-                open={confirmDelete}
-                onClose={() => setConfirmDelete(false)}
-                title={`删除「${characterName}」的标准词条方案？`}
-                description="删除后工具箱将不再同步到这个角色的方案，且不可撤销。"
-                confirmLabel="永久删除"
-                busy={pending}
-                onConfirm={onDelete}
-            />
-        </>
     )
 }

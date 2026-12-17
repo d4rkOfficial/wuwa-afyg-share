@@ -1,7 +1,7 @@
 // 顶栏：左侧品牌回主页；右侧是「我的」、主题切换、启动器、管理员编辑锁等入口。
 // 窄屏顶栏按钮收成纯图标；内容页入口收进居中弹窗菜单，不使用下拉面板或底部抽屉。
 import Link from 'next/link'
-import { Icon } from '@iconify/react'
+import WkGlyph from './wk-glyph'
 import { getViewerLocks } from '@/lib/edit-locks'
 import ToyHeaderAuth from '@/lib/bilibili-toy/components/toy-header-auth'
 import WkLockPopover from './lock-popover'
@@ -42,19 +42,19 @@ export default async function WkTopbar() {
                 <nav className="wk-topbar-nav" aria-label="快捷入口">
                     {viewer.signedIn ? (
                         <Link href="/me" className="wk-toplink" aria-label="我的" title="我的">
-                            <Icon icon="mdi:account-outline" className="wk-nav-icon" aria-hidden="true" />
+                            <WkGlyph name="account" className="wk-nav-icon" />
                             <span className="wk-toplink-label">我的</span>
                         </Link>
                     ) : (
                         <ToyHeaderAuth />
                     )}
                     <Link href="/launcher" className="wk-toplink" aria-label="椰果工具箱启动器" title="椰果工具箱启动器">
-                        <Icon icon="mdi:rocket-launch-outline" className="wk-nav-icon" aria-hidden="true" />
+                        <WkGlyph name="rocket" className="wk-nav-icon" />
                         <span className="wk-toplink-label">启动器</span>
                     </Link>
                     {viewer.signedIn && (
                         <Link href={agentHref} className="wk-toplink" aria-label="AI 工作台" title="AI 工作台">
-                            <Icon icon="mdi:robot-outline" className="wk-nav-icon" aria-hidden="true" />
+                            <WkGlyph name="robot" className="wk-nav-icon" />
                             <span className="wk-toplink-label">AI 工作台</span>
                         </Link>
                     )}

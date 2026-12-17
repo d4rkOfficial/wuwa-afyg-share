@@ -26,9 +26,11 @@ function validateValue(value: unknown, field: InfoField, path: string): string |
         case 'number':
             return typeof value === 'number' && Number.isFinite(value) ? null : fail(path, '必须是数字')
         case 'enum':
-            return field.values.includes(value as string | number)
+            // 上游取值只作参考：用户填文本或有限数字都放行，不拦截
+            return typeof value === 'string' ||
+                (typeof value === 'number' && Number.isFinite(value))
                 ? null
-                : fail(path, `必须是以下取值之一：${field.values.join(' / ')}`)
+                : fail(path, '必须是文本或数字')
         case 'array': {
             if (!Array.isArray(value)) return fail(path, '必须是数组')
             const min = field.minLength ?? 0

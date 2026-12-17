@@ -1,19 +1,11 @@
 'use client'
 
-// 武器 info 可视化编辑器：头部 / 90 级攻击 / 副词条 / 效果。
-import { WkBadge, WkDropdown, WkField, WkInput, WkTextarea } from '@/design'
-import { WEAPON_TYPES } from '@/lib/upstream/game-terms'
+// 武器 info 编辑器：基础 / 副词条 / 效果。
+import { WkField, WkInput, WkTextarea } from '@/design'
 import type { WeaponInfo } from '@/lib/upstream/types'
-import {
-    EditorSection,
-    EntityHead,
-    FieldGrid,
-    type EntityEditorCommonProps
-} from './entity-info-shared'
+import type { EntityEditorCommonProps } from './entity-info-shared'
 
 export default function EntityInfoWeaponEditor({
-    name,
-    icon,
     info,
     onChange,
     disabled
@@ -24,40 +16,28 @@ export default function EntityInfoWeaponEditor({
     const patch = (next: Partial<WeaponInfo>) => onChange({ ...info, ...next })
 
     return (
-        <div className="wk-ei-editor">
-            <EntityHead
-                name={name}
-                icon={icon}
-                badges={
-                    <>
-                        <WkBadge tone="accent">{info.rarity} 星</WkBadge>
-                        <WkBadge>{info.type}</WkBadge>
-                    </>
-                }
-            >
-                <WkField label="稀有度">
-                    <WkDropdown
-                        value={String(info.rarity)}
-                        disabled={disabled}
-                        ariaLabel="稀有度"
-                        onChange={(value) => patch({ rarity: Number(value) as WeaponInfo['rarity'] })}
-                        options={[1, 2, 3, 4, 5].map((rarity) => ({ value: String(rarity), label: `${rarity} 星` }))}
-                    />
-                </WkField>
-                <WkField label="武器类型">
-                    <WkDropdown
-                        value={info.type}
-                        disabled={disabled}
-                        ariaLabel="武器类型"
-                        onChange={(value) => patch({ type: value as WeaponInfo['type'] })}
-                        options={WEAPON_TYPES.map((weaponType) => ({ value: weaponType, label: weaponType }))}
-                    />
-                </WkField>
-            </EntityHead>
-
-            <EditorSection title="90 级攻击">
-                <FieldGrid>
-                    <WkField label="基础攻击">
+        <div className="wk-fx-inner">
+            <section className="wk-fx-card">
+                <h2 className="wk-fx-card-title">基础</h2>
+                <div className="wk-fx-grid">
+                    <WkField label="稀有度">
+                        <WkInput
+                            type="number"
+                            value={info.rarity}
+                            disabled={disabled}
+                            onChange={(event) =>
+                                patch({ rarity: Number(event.target.value) as WeaponInfo['rarity'] })
+                            }
+                        />
+                    </WkField>
+                    <WkField label="武器类型">
+                        <WkInput
+                            value={info.type}
+                            disabled={disabled}
+                            onChange={(event) => patch({ type: event.target.value as WeaponInfo['type'] })}
+                        />
+                    </WkField>
+                    <WkField label="90 级基础攻击">
                         <WkInput
                             type="number"
                             value={info.lv90BaseAtk}
@@ -67,11 +47,12 @@ export default function EntityInfoWeaponEditor({
                             }
                         />
                     </WkField>
-                </FieldGrid>
-            </EditorSection>
+                </div>
+            </section>
 
-            <EditorSection title="副词条">
-                <FieldGrid>
+            <section className="wk-fx-card">
+                <h2 className="wk-fx-card-title">副词条</h2>
+                <div className="wk-fx-grid">
                     <WkField label="名称">
                         <WkInput
                             value={info.substat.name}
@@ -90,10 +71,11 @@ export default function EntityInfoWeaponEditor({
                             }
                         />
                     </WkField>
-                </FieldGrid>
-            </EditorSection>
+                </div>
+            </section>
 
-            <EditorSection title="效果">
+            <section className="wk-fx-card">
+                <h2 className="wk-fx-card-title">效果</h2>
                 <WkField label="名称">
                     <WkInput
                         value={info.effect.name}
@@ -112,7 +94,7 @@ export default function EntityInfoWeaponEditor({
                         }
                     />
                 </WkField>
-            </EditorSection>
+            </section>
         </div>
     )
 }

@@ -1,7 +1,6 @@
+import '@/design/wk-display.css'
 import '@/design/wk-entity-info.css'
 import type { Metadata } from 'next'
-import Link from 'next/link'
-import { Icon } from '@iconify/react'
 import SetupNotice from '@/components/setup-notice'
 import EntityInfosBrowser from '@/components/wk/entity-infos-browser'
 import { WkContainer, WkPageHead, WkRoot } from '@/design'
@@ -41,29 +40,11 @@ export default async function EntityInfosPage() {
         'echo-set': entityIcons.set
     }
     const canEdit = viewer.isAdmin || !viewer.locks.entityInfosLocked
-    const editHref = canEdit
-        ? viewer.signedIn
-            ? '/edit/entity-infos'
-            : '/login?redirect=/edit/entity-infos'
-        : null
 
     return (
         <WkRoot>
             <WkContainer>
-                <WkPageHead
-                    title="实体信息"
-                    sub={viewer.isAdmin ? '角色、武器、声骸、套装的图鉴资料与工坊修订' : '查看图鉴资料与工坊修订'}
-                    actions={
-                        editHref ? (
-                            <Link href={editHref} className="wk-btn wk-btn--primary">
-                                <Icon icon="mdi:pencil-outline" className="wk-nav-icon" aria-hidden="true" />
-                                {viewer.signedIn ? '编辑' : '登录后编辑'}
-                            </Link>
-                        ) : (
-                            <span className="wk-badge">全局锁定</span>
-                        )
-                    }
-                />
+                <WkPageHead title="实体信息" />
                 <EntityInfosBrowser
                     lists={lists}
                     listErrors={listErrors}

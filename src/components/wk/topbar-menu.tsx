@@ -5,6 +5,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { Icon } from '@iconify/react'
 import { WkButton, WkDialog } from '@/design'
+import WkGlyph from './wk-glyph'
 
 export interface WkTopbarMenuItem {
     key: string
@@ -30,6 +31,12 @@ export default function WkTopbarMenu({
     variant?: 'outline' | 'quiet'
 }) {
     const [open, setOpen] = useState(false)
+    const triggerIcon =
+        icon === 'mdi:menu' ? (
+            <WkGlyph name="menu" className="wk-nav-icon" />
+        ) : icon ? (
+            <Icon icon={icon} className="wk-nav-icon" aria-hidden="true" />
+        ) : null
 
     if (items.length === 0) return null
 
@@ -47,7 +54,7 @@ export default function WkTopbarMenu({
                     aria-expanded={open}
                     onClick={() => setOpen(true)}
                 >
-                    {icon && <Icon icon={icon} className="wk-nav-icon" aria-hidden="true" />}
+                    {triggerIcon}
                 </WkButton>
             ) : (
                 <WkButton
@@ -58,7 +65,7 @@ export default function WkTopbarMenu({
                     title={label}
                     aria-haspopup="dialog"
                     aria-expanded={open}
-                    leading={icon ? <Icon icon={icon} className="wk-nav-icon" aria-hidden="true" /> : undefined}
+                    leading={triggerIcon ?? undefined}
                     onClick={() => setOpen(true)}
                 >
                     <span className="wk-toplink-label">{label}</span>
@@ -86,7 +93,7 @@ export default function WkTopbarMenu({
                         >
                             {item.icon && <Icon icon={item.icon} className="wk-nav-icon" aria-hidden="true" />}
                             <span>{item.label}</span>
-                            <Icon icon="mdi:chevron-right" className="wk-menu-link-arrow" aria-hidden="true" />
+                            <WkGlyph name="chevron-right" className="wk-menu-link-arrow" />
                         </Link>
                     ))}
                 </nav>

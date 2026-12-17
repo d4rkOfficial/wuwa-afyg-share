@@ -749,3 +749,162 @@ html,
 body {
     overflow-x: clip;
 }
+
+
+/* 数据总控 · 锁与快照入口行 */
+.wk-lock-row-actions {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 8px;
+}
+
+/* 数据总控 · 二级快照管理 */
+.wk-snap-create {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.wk-snap-create [class~="wk-input"] {
+    min-width: 0;
+    flex: 1;
+}
+
+.wk-snap-list {
+    display: grid;
+    gap: 8px;
+}
+
+.wk-snap-item {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px;
+    border: 1px solid var(--wk-line);
+    border-radius: var(--wk-r-1);
+    background: var(--wk-s1);
+}
+
+.wk-snap-main {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    gap: 2px;
+}
+
+.wk-snap-main strong {
+    color: var(--wk-fg);
+    font-size: var(--wk-t-body);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.wk-snap-main span {
+    color: var(--wk-fg-3);
+    font-size: var(--wk-t-meta);
+}
+
+.wk-snap-actions {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+}
+
+
+
+.wk-snap-title {
+    color: var(--wk-fg);
+    font-weight: 600;
+}
+
+.wk-snap-num {
+    font-variant-numeric: tabular-nums;
+}
+
+.wk-snap-confirm {
+    border: 1px solid var(--wk-card-line);
+    border-radius: var(--wk-r-2);
+    background: var(--wk-s3);
+    box-shadow: var(--wk-elev-2);
+}
+
+
+/* 数据总控：每个编辑域一行卡片 */
+.wk-control-card {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--wk-line);
+    border-radius: var(--wk-r-2);
+    background: var(--wk-s1);
+    min-width: 0;
+}
+
+.wk-control-title {
+    flex: 1;
+    min-width: 0;
+    color: var(--wk-fg);
+    font-size: var(--wk-t-body);
+    font-weight: 600;
+    line-height: 1.4;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wk-control-card [class~="wk-btn"] {
+    flex-shrink: 0;
+    padding: 0 10px;
+}
+
+.wk-pill-tab {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--wk-ctrl-line);
+    border-radius: 999px;
+    background: var(--wk-s2);
+}
+
+.wk-pill-option {
+    height: var(--wk-h-sm);
+    min-width: 46px;
+    padding: 0 10px;
+    border: 1px solid var(--wk-line);
+    border-radius: 999px;
+    background: var(--wk-s1);
+    color: var(--wk-fg-2);
+    font-family: inherit;
+    font-size: var(--wk-t-meta);
+    line-height: 1;
+    cursor: pointer;
+    transition: border-color 120ms ease-out, background-color 120ms ease-out;
+}
+
+.wk-pill-option:hover:not(:disabled) {
+    border-color: var(--wk-fg-3);
+    color: var(--wk-fg);
+}
+
+.wk-pill-option[aria-pressed='true'] {
+    border-color: var(--wk-accent);
+    background: var(--wk-accent-solid);
+    color: var(--wk-accent-fg);
+}
+
+.wk-pill-option:focus-visible {
+    outline: 2px solid var(--wk-accent);
+    outline-offset: 1px;
+}
+
+.wk-pill-option:disabled {
+    cursor: default;
+    opacity: 0.6;
+}

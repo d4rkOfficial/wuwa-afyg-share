@@ -2,7 +2,7 @@
 
 // 顶栏主题开关（新系统）：逻辑来自 @/lib/theme；图标随主题切换（纸 / 墨夜两态）
 import { useEffect } from 'react'
-import { Icon } from '@iconify/react'
+import WkGlyph from './wk-glyph'
 import { WkButton } from '@/design'
 import { applyTheme, resolveTheme, THEME_KEY } from '@/lib/theme'
 
@@ -41,8 +41,8 @@ export default function WkThemeToggle() {
             aria-label="切换昼夜主题"
             leading={
                 <>
-                    <Icon icon="mdi:weather-sunny" className="wk-nav-icon wk-theme-icon-sun" aria-hidden="true" />
-                    <Icon icon="mdi:weather-night" className="wk-nav-icon wk-theme-icon-moon" aria-hidden="true" />
+                    <WkGlyph name="sun" className="wk-nav-icon wk-theme-icon-sun" />
+                    <WkGlyph name="moon" className="wk-nav-icon wk-theme-icon-moon" />
                 </>
             }
         >

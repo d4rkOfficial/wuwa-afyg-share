@@ -404,9 +404,9 @@ body:has(.wk-workbench) footer {
         'sub sub';
     gap: 2px 8px;
     min-width: 0;
-    border: 1px solid transparent;
+    border: 1px solid var(--wk-line);
     border-radius: var(--wk-r-1);
-    background: transparent;
+    background: var(--wk-s1);
     padding: 7px 8px;
     font-family: inherit;
     text-align: left;
@@ -789,5 +789,67 @@ body:has(.wk-workbench) footer {
     .wk-slot-sub-row {
         grid-template-columns: minmax(0, 1fr) 80px auto;
         gap: 6px;
+    }
+}
+
+/* 单实体专注编辑：一个页面只保留当前实体，套装实体可在同一名称内选择件数 */
+.wk-focus-editor {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+}
+
+.wk-focus-bar {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--wk-line);
+    background: var(--wk-s1);
+}
+
+.wk-focus-bar-control {
+    width: 170px;
+    max-width: 100%;
+}
+
+
+/* 手机/矮屏标准词条编辑：部位列表改为横向一条，给编辑区域腾出高度 */
+@media (max-width: 900px), (max-height: 620px) {
+    .wk-substat-side {
+        gap: 6px;
+        padding: 8px 10px;
+        overflow-y: visible;
+    }
+
+    .wk-substat-side-head {
+        display: none;
+    }
+
+    .wk-substat-slots {
+        display: flex;
+        gap: 6px;
+        overflow-x: auto;
+        padding-bottom: 2px;
+        scrollbar-width: none;
+    }
+
+    .wk-substat-slots::-webkit-scrollbar {
+        display: none;
+    }
+
+    .wk-slot-item {
+        width: 128px;
+        flex: 0 0 128px;
+    }
+
+    .wk-substat-side-foot {
+        margin-top: 0;
+        padding-top: 0;
+        border-top: 0;
     }
 }

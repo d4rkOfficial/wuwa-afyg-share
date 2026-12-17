@@ -9,7 +9,9 @@
 //   2. 选中实体时客户端 fetch /api/game/info/{entity}/{name}，拿到当前生效 info 与 source；
 //   3. 草稿只存在本组件，保存前用 validate.ts 再跑一遍同一套校验。
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
+import Link from 'next/link'
 import { Icon } from '@iconify/react'
+import WkGlyph from '@/components/wk/wk-glyph'
 import { deleteEntityInfo, upsertEntityInfo } from '@/lib/actions/entity-infos'
 import { useCompactViewport } from '@/lib/use-mobile'
 import { setEntityInfoLock } from '@/lib/actions/edit-locks'
@@ -18,7 +20,7 @@ import {
     WkButton,
     WkConfirm,
     WkDialog,
-    WkEmpty,
+    WkIconButton,
     WkInput,
     WkLoading,
     WkSegmented,
@@ -70,6 +72,8 @@ export interface EntityInfoEditorProps {
     initialEntity?: string
     /** @desc 图鉴纠错深链带入的初始实体名 */
     initialName?: string
+    /** @desc 单实体专注模式：隐藏实体列表与顶部工具栏，只编辑初始选中的实体 */
+    focus?: boolean
 }
 
 type SourceFilter = 'all' | 'covered' | 'default'
@@ -176,7 +180,8 @@ export default function EntityInfoEditor({
     entityInfoLocks,
     title,
     initialEntity,
-    initialName
+    initialName,
+    focus = false
 }: EntityInfoEditorProps) {
     const [pending, startTransition] = useTransition()
 
@@ -489,26 +494,22 @@ export default function EntityInfoEditor({
     const icon = detail?.icon || (selected ? icons[entityType]?.[selected] : '') || ''
 
     function renderEditor() {
-        if (!selected) {
-            return (
-                <WkEmpty
-                    title="选择一个实体开始编辑"
-                    hint="左侧列表来自上游全集；覆盖表里有、上游已没有的名字会标为「仅覆盖」。"
-                />
-            )
-        }
-        if (loading) return <WkLoading label={`读取「${selected}」的 info…`} />
+        if (!selected) return <p className="wk-fx-empty">未选择实体</p>
+        if (loading) return <WkLoading label={`读取「${selected}」…`} />
         if (loadError) {
             return (
-                <div className="wk-ei-error">
-                    <p>{loadError}</p>
-                    <WkButton
-                        size="sm"
-                        variant="quiet"
-                        onClick={() => void loadInfo(entityType, selected)}
-                    >
-                        重试
-                    </WkButton>
+                <div className="wk-fx-inner">
+                    <section className="wk-fx-card">
+                        <p className="wk-fx-error">{loadError}</p>
+                        <div className="wk-fx-card-actions">
+                            <WkButton
+                                size="sm"
+                                onClick={() => void loadInfo(entityType, selected)}
+                            >
+                                重试
+                            </WkButton>
+                        </div>
+                    </section>
                 </div>
             )
         }
@@ -556,6 +557,65 @@ export default function EntityInfoEditor({
                     />
                 )
         }
+    }
+
+    if (focus) {
+        return (
+            <>
+                <div className="wk-fx-shell">
+                    <header className="wk-fx-top">
+                        <Link
+                            href="/entity-infos"
+                            className="wk-fx-back"
+                            aria-label="返回实体信息"
+                            title="返回实体信息"
+                        >
+                            <WkGlyph name="arrow-left" className="wk-nav-icon" />
+                        </Link>
+                        <div className="wk-fx-top-main">
+                            <h1 className="wk-fx-title">{selected ?? title}</h1>
+                        </div>
+                        <div className="wk-fx-actions">
+                            {!canEditCurrent && selected ? <span className="wk-fx-note">只读</span> : null}
+                            {isAdmin && selected ? (
+                                <WkIconButton
+                                    size="sm"
+                                    variant="quiet"
+                                    label={currentLocked ? '解锁该实体' : '锁定该实体'}
+                                    aria-pressed={currentLocked}
+                                    disabled={pending}
+                                    onClick={onToggleLock}
+                                >
+                                    <WkGlyph
+                                        name={currentLocked ? 'lock' : 'unlock'}
+                                        className="wk-nav-icon"
+                                    />
+                                </WkIconButton>
+                            ) : null}
+                            <WkButton
+                                size="sm"
+                                variant="primary"
+                                disabled={
+                                    !canEditCurrent || pending || !selected || !dirty || !validation?.ok
+                                }
+                                onClick={onSave}
+                            >
+                                {pending ? '保存中…' : '保存'}
+                            </WkButton>
+                        </div>
+                    </header>
+
+                    <div className="wk-fx-scroll">
+                        <div className="wk-fx-inner">
+                            {draft && validation && !validation.ok ? (
+                                <p className="wk-fx-error">{validation.error}</p>
+                            ) : null}
+                            {renderEditor()}
+                        </div>
+                    </div>
+                </div>
+            </>
+        )
     }
 
     const toolbar = <div className="wk-ei-top">                <span className="wk-ei-top-title">{title}</span>
@@ -661,8 +721,9 @@ export default function EntityInfoEditor({
 
     return (
         <div className="wk-ei-shell">
-            {compact ? compactToolbar : toolbar}
-            <div className="wk-ei-body">
+            {!focus && (compact ? compactToolbar : toolbar)}
+            <div className={focus ? 'wk-ei-body wk-ei-body--focus' : 'wk-ei-body'}>
+                {!focus && (
                 <aside className="wk-ei-side" aria-label="实体列表">
                     <div className="wk-ei-side-head">
                         <span className="wk-ei-side-count">
@@ -724,6 +785,7 @@ export default function EntityInfoEditor({
                         )}
                     </div>
                 </aside>
+                )}
 
                 <section className="wk-ei-main" aria-label="实体编辑器">
                     <div className="wk-ei-main-scroll">
