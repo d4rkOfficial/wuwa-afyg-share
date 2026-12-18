@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation'
 import AdminUsers from '@/components/wk/admin-users'
 import { WkContainer, WkPageHead, WkRoot } from '@/design'
 import { createClient, hasEnv } from '@/lib/supabase/server'
+import { isAdminUser } from '@/lib/supabase/admin'
 
 export const metadata: Metadata = {
     title: '管理员管理'
@@ -29,8 +30,7 @@ export default async function AdminUsersPage() {
     } = await supabase.auth.getUser()
     if (!user) redirect('/login?redirect=/admin/users')
 
-    const { data: profile } = await supabase.from('profiles').select('is_admin').eq('id', user.id).maybeSingle()
-    if (!profile?.is_admin) redirect('/')
+    if (!(await isAdminUser(supabase, user.id))) redirect('/')
 
     const [{ data: admins }, { data: grants }] = await Promise.all([
         supabase.from('profiles').select('id, username').eq('is_admin', true).order('created_at'),

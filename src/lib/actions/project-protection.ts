@@ -6,7 +6,7 @@
 //  - adminDeleteUserContent / adminUserSummary：管理员按用户名批量删除/统计
 
 import { revalidatePath } from 'next/cache'
-import { requireUser, requireAdmin } from '@/lib/supabase/admin'
+import { requireUser, requireAdmin, isAdminUser } from '@/lib/supabase/admin'
 
 export interface ActionResult<T = undefined> {
     data?: T
@@ -32,12 +32,7 @@ export async function setProjectProtected(projectId: string, isProtected: boolea
         .maybeSingle()
     if (!project) return { error: '工程不存在' }
 
-    const { data: profile } = await supabase
-        .from('profiles')
-        .select('is_admin')
-        .eq('id', auth.user.id)
-        .maybeSingle()
-    const isAdmin = !!profile?.is_admin
+    const isAdmin = await isAdminUser(supabase, auth.user.id)
 
     if (project.author_id !== auth.user.id && !isAdmin) {
         return { error: '仅工程作者或管理员可设置保护状态' }

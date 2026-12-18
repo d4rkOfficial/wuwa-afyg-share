@@ -10,8 +10,13 @@
 //   3. 草稿只存在本组件，保存前用 validate.ts 再跑一遍同一套校验。
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { Icon } from '@iconify/react'
 import WkGlyph from '@/components/wk/wk-glyph'
+import RestoreChanges, {
+    type RestoreChangeGroup,
+    type RestoreChangeRow
+} from '@/components/admin/restore-changes'
 import { deleteEntityInfo, upsertEntityInfo } from '@/lib/actions/entity-infos'
 import { useCompactViewport } from '@/lib/use-mobile'
 import { setEntityInfoLock } from '@/lib/actions/edit-locks'
@@ -41,6 +46,7 @@ import {
     type WeaponInfo
 } from '@/lib/upstream/types'
 import { timeAgo } from '@/lib/utils/format'
+import { diffValues, formatDiffValue } from '@/lib/utils/change-diff'
 import EntityInfoCharacterEditor from './entity-info-character'
 import EntityInfoEchoEditor from './entity-info-echo'
 import EntityInfoEchoSetEditor from './entity-info-echo-set'
@@ -118,6 +124,42 @@ const SOURCE_OPTIONS: ReadonlyArray<WkSegmentedOption<SourceFilter>> = [
     { value: 'default', label: '默认' }
 ]
 
+const INFO_FIELD_LABELS: Record<string, string> = {
+    rarity: '稀有度',
+    element: '属性',
+    weaponType: '武器类型',
+    tags: '标签',
+    lv90BaseStats: '满级基础属性',
+    hp: '生命',
+    atk: '攻击',
+    def: '防御',
+    tuneBreakBoost: '谐度破坏增幅',
+    skills: '技能',
+    inherentSkills: '固有技能',
+    statNodes: '固有属性',
+    chains: '共鸣链',
+    name: '名称',
+    type: '类型',
+    desc: '描述',
+    values: '倍率',
+    damageTypes: '伤害类型',
+    damage: '伤害数据',
+    cost: 'Cost',
+    skill: '声骸技能',
+    groups: '合鸣效果',
+    bonuses: '套装效果',
+    lv90BaseAtk: '满级基础攻击',
+    substat: '副属性',
+    effect: '效果',
+    value: '数值',
+    unit: '单位',
+    id: 'ID',
+    color: '颜色',
+    icon: '图标'
+}
+
+class UpstreamInfoMissingError extends Error {}
+
 /** @desc 覆盖行 → 按实体分组的时间索引（key 是实体名） */
 function buildOverrideIndex(rows: EntityInfoOverrideRow[]): OverrideIndex {
     const index: OverrideIndex = {
@@ -144,6 +186,54 @@ async function requestInfo(type: GameEntity, name: string): Promise<GameInfoResp
     const body = (await response.json()) as GameInfoFetch
     if (!response.ok) throw new Error(body.error || `加载失败（HTTP ${response.status}）`)
     return body
+}
+
+/** @desc 取上游默认 info，忽略工坊覆盖行；上游没有该实体时抛出 UpstreamInfoMissingError */
+async function requestUpstreamInfo(type: GameEntity, name: string): Promise<GameInfoResponse> {
+    const response = await fetch(
+        `/api/game/info/${type}/${encodeURIComponent(name)}?source=upstream`,
+        { cache: 'no-store' }
+    )
+    const body = (await response.json()) as GameInfoFetch
+    if (response.status === 404) throw new UpstreamInfoMissingError(body.error || '上游已无此实体')
+    if (!response.ok) throw new Error(body.error || `加载失败（HTTP ${response.status}）`)
+    return body
+}
+
+function buildEntityRestoreGroups(
+    current: EntityInfo,
+    upstream: EntityInfo | null,
+    hasOverride: boolean,
+    hasUnsaved: boolean
+): RestoreChangeGroup[] {
+    const changes = diffValues(current, upstream ?? {}, { labels: INFO_FIELD_LABELS })
+    const rows: RestoreChangeRow[] = changes.map((change) => ({
+        label: change.path,
+        before: formatDiffValue(change.before),
+        after: formatDiffValue(change.after),
+        kind: change.kind
+    }))
+    const groups: RestoreChangeGroup[] = [
+        {
+            title: upstream ? '内容变化（当前 → 上游默认）' : '覆盖数据（当前 → 删除）',
+            rows,
+            empty: upstream ? '当前内容与上游默认一致。' : '当前没有可显示的覆盖数据。'
+        }
+    ]
+    if (hasOverride) {
+        groups.push({
+            title: '工坊覆盖记录',
+            rows: [
+                {
+                    label: '覆盖行',
+                    before: '已保存',
+                    after: hasUnsaved ? '（删除，未保存改动一并丢弃）' : '（删除）',
+                    kind: 'remove'
+                }
+            ]
+        })
+    }
+    return groups
 }
 
 /** @desc 列表行的副标题：用上游列表已有的字段拼，不额外请求 */
@@ -183,6 +273,7 @@ export default function EntityInfoEditor({
     initialName,
     focus = false
 }: EntityInfoEditorProps) {
+    const router = useRouter()
     const [pending, startTransition] = useTransition()
 
     // 图鉴纠错深链：类型合法则用深链的实体类型与名字，否则回退到默认的第一项
@@ -226,7 +317,13 @@ export default function EntityInfoEditor({
     const [baseline, setBaseline] = useState('')
     const [loading, setLoading] = useState(Boolean(initialSelected))
     const [loadError, setLoadError] = useState<string | null>(null)
-    const [confirmRestore, setConfirmRestore] = useState(false)
+    const [restoreDialog, setRestoreDialog] = useState<{
+        upstream: GameInfoResponse | null
+        groups: RestoreChangeGroup[]
+        summary: string
+        hadOverride: boolean
+    } | null>(null)
+    const [restoreLoading, setRestoreLoading] = useState(false)
     const [pendingIntent, setPendingIntent] = useState<
         { kind: 'entity'; entity: GameEntity } | { kind: 'select'; name: string } | null
     >(null)
@@ -267,16 +364,12 @@ export default function EntityInfoEditor({
         })
     }, [merged, entityType, search, sourceFilter, overrides])
 
-    const currentItem = useMemo(
-        () => merged[entityType].find((item) => item.name === selected) ?? null,
-        [merged, entityType, selected]
-    )
     const covered = selected ? Boolean(overrides[entityType][selected]) : false
     const lastUpdated = selected ? overrides[entityType][selected] : undefined
     /** @desc 当前实体是否被条目级锁单独锁定 */
     const currentLocked = Boolean(selected && entityInfoLocks[`${entityType}/${selected}`])
     /** @desc 当前实体是否真正可写：全局放开 + 该实体未被单独锁定（管理员恒可写） */
-    const canEditCurrent = canEdit && !currentLocked
+    const canEditCurrent = isAdmin || (canEdit && !currentLocked)
     /** @desc 条目级锁开关：仅管理员可切换，切换后路由刷新让服务端重新下发锁状态 */
     function onToggleLock() {
         if (!selected || !isAdmin) return
@@ -460,34 +553,76 @@ export default function EntityInfoEditor({
         })
     }
 
-    function onRestore() {
+    async function openRestore() {
         if (!canEditCurrent) {
             wkToast(readOnlyReason, 'error')
             return
         }
-        if (!selected) return
+        if (!isAdmin || !selected || !draft || restoreLoading) return
         const name = selected
-        const wasOverrideOnly = currentItem?.overrideOnly ?? false
-        startTransition(async () => {
-            const result = await deleteEntityInfo(entityType, name)
-            if (result.error) {
-                wkToast(result.error, 'error')
-                return
+        const type = entityType
+        setRestoreLoading(true)
+        try {
+            let upstream: GameInfoResponse | null = null
+            try {
+                upstream = await requestUpstreamInfo(type, name)
+            } catch (error) {
+                if (!(error instanceof UpstreamInfoMissingError)) throw error
             }
-            setConfirmRestore(false)
+            setRestoreDialog({
+                upstream,
+                groups: buildEntityRestoreGroups(draft, upstream?.info ?? null, covered, dirty),
+                summary: upstream
+                    ? covered
+                        ? '以下内容将从当前工坊覆盖变为上游默认，并删除覆盖行。'
+                        : '当前没有工坊覆盖行，将丢弃未保存的改动并恢复上游默认。'
+                    : '上游已无该实体；覆盖行与整份覆盖数据将被删除。',
+                hadOverride: covered
+            })
+        } catch (error) {
+            wkToast(error instanceof Error ? error.message : '读取上游默认数据失败', 'error')
+        } finally {
+            setRestoreLoading(false)
+        }
+    }
+
+    function onRestore() {
+        if (!restoreDialog || !selected || !canEditCurrent) return
+        const name = selected
+        const type = entityType
+        const snapshot = restoreDialog
+        startTransition(async () => {
+            if (snapshot.hadOverride) {
+                const result = await deleteEntityInfo(type, name)
+                if (result.error) {
+                    wkToast(result.error, 'error')
+                    return
+                }
+            }
+            setRestoreDialog(null)
             setOverrideDelta((prev) => ({
                 ...prev,
-                [entityType]: { ...prev[entityType], [name]: null }
+                [type]: { ...prev[type], [name]: null }
             }))
-            if (wasOverrideOnly) {
-                // 上游没有这个名字：删掉覆盖行后没有默认数据可回退
+            if (!snapshot.upstream) {
                 clearLoaded()
                 setLoading(false)
+                wkToast(`已恢复「${name}」的默认状态：上游已无该实体，覆盖数据已删除`, 'ok')
+                if (focus) {
+                    router.push('/entity-infos')
+                    return
+                }
                 setSelected(null)
             } else {
-                await loadInfo(entityType, name)
+                const info = snapshot.upstream.info
+                setDetail({ ...snapshot.upstream, source: 'upstream' })
+                setDraft(info)
+                setBaseline(JSON.stringify(info))
+                setLoadError(null)
+                setLoading(false)
+                wkToast(`已恢复「${name}」的上游默认数据`, 'ok')
             }
-            wkToast(`已恢复「${name}」的上游默认数据`, 'ok')
+            router.refresh()
         })
     }
 
@@ -559,6 +694,36 @@ export default function EntityInfoEditor({
         }
     }
 
+    const canOpenRestore =
+        isAdmin &&
+        canEditCurrent &&
+        Boolean(selected) &&
+        Boolean(draft) &&
+        !restoreLoading &&
+        (covered || dirty)
+
+    const restoreConfirm = (
+        <WkConfirm
+            open={Boolean(restoreDialog)}
+            title={
+                restoreDialog?.upstream
+                    ? `恢复「${selected ?? ''}」的上游默认数据？`
+                    : `恢复「${selected ?? ''}」的默认状态？`
+            }
+            description="此操作不可撤销。请确认以下全部变化："
+            confirmLabel="恢复默认"
+            busy={pending}
+            onClose={() => {
+                if (!pending) setRestoreDialog(null)
+            }}
+            onConfirm={onRestore}
+        >
+            {restoreDialog && (
+                <RestoreChanges summary={restoreDialog.summary} groups={restoreDialog.groups} />
+            )}
+        </WkConfirm>
+    )
+
     if (focus) {
         return (
             <>
@@ -592,6 +757,16 @@ export default function EntityInfoEditor({
                                     />
                                 </WkIconButton>
                             ) : null}
+                            {isAdmin && selected ? (
+                                <WkButton
+                                    size="sm"
+                                    variant="quiet"
+                                    disabled={!canOpenRestore || pending}
+                                    onClick={() => void openRestore()}
+                                >
+                                    {restoreLoading ? '读取默认…' : '恢复默认'}
+                                </WkButton>
+                            ) : null}
                             <WkButton
                                 size="sm"
                                 variant="primary"
@@ -614,6 +789,7 @@ export default function EntityInfoEditor({
                         </div>
                     </div>
                 </div>
+                {restoreConfirm}
             </>
         )
     }
@@ -833,14 +1009,16 @@ export default function EntityInfoEditor({
                                     : '当前为上游默认数据（未覆盖）'
                                 : '未选择实体'}
                         </span>
-                        <WkButton
-                            size="sm"
-                            variant="quiet"
-                            disabled={!canEditCurrent || pending || !selected || !covered}
-                            onClick={() => setConfirmRestore(true)}
-                        >
-                            恢复默认
-                        </WkButton>
+                        {isAdmin ? (
+                            <WkButton
+                                size="sm"
+                                variant="quiet"
+                                disabled={!canOpenRestore || pending}
+                                onClick={() => void openRestore()}
+                            >
+                                {restoreLoading ? '读取默认…' : '恢复默认'}
+                            </WkButton>
+                        ) : null}
                         <WkButton
                             size="sm"
                             variant="primary"
@@ -861,15 +1039,7 @@ export default function EntityInfoEditor({
                 onClose={() => setPendingIntent(null)}
                 onConfirm={confirmPending}
             />
-            <WkConfirm
-                open={confirmRestore}
-                title={`恢复「${selected ?? ''}」的上游默认数据？`}
-                description="这会删除工坊覆盖行，/api/game/info 将回到上游实时计算（source: upstream），不可撤销。"
-                confirmLabel="恢复默认"
-                busy={pending}
-                onClose={() => setConfirmRestore(false)}
-                onConfirm={onRestore}
-            />
+            {restoreConfirm}
         </div>
     )
 }

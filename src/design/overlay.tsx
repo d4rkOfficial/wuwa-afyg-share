@@ -135,6 +135,7 @@ export function WkConfirm({
     open,
     title,
     description,
+    children,
     confirmLabel = '确认',
     cancelLabel = '取消',
     tone = 'danger',
@@ -145,6 +146,7 @@ export function WkConfirm({
     open: boolean
     title: ReactNode
     description?: ReactNode
+    children?: ReactNode
     confirmLabel?: string
     cancelLabel?: string
     tone?: 'danger' | 'primary'
@@ -169,6 +171,7 @@ export function WkConfirm({
             }
         >
             {description && <p>{description}</p>}
+            {children}
         </WkDialog>
     )
 }

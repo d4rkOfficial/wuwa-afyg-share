@@ -62,6 +62,8 @@ GET /api/game/info/character/%E6%95%A3%E5%8D%8E
 | 覆盖表未建、数据库不可用   | 回退上游默认 info，返回 `source: "upstream"`，不报 5xx    |
 | 上游不可用且无覆盖行       | `502`                                                     |
 
+`?source=upstream` 强制忽略工坊覆盖行，返回上游默认 info（用于管理员恢复默认前的差异预览）；上游无该实体时返回 `404`。
+
 角色 `info.skills[].damageTypes` 与 `values` 逐行对齐；声骸取 `info.skill.damageTypes`。
 
 ## 批量图片

@@ -14,15 +14,16 @@ export const dynamic = 'force-dynamic'
  * 图标 / 立绘 / 推荐武器始终来自上游。
  * 覆盖行存在但上游已无该实体（「仅覆盖」行）时仍返回 200，图标与版本留空。
  */
-export async function GET(_req: Request, ctx: { params: Promise<{ entity: string; name: string }> }) {
+export async function GET(req: Request, ctx: { params: Promise<{ entity: string; name: string }> }) {
     const { entity, name } = await ctx.params
     if (!isGameEntity(entity)) return gameError(404, `未知实体：${entity}`)
 
     const entityName = name.trim()
     if (!entityName) return gameError(400, '缺少实体名')
+    const forceUpstream = new URL(req.url).searchParams.get('source') === 'upstream'
 
     // 覆盖读取自身吞掉异常：表未建 / 数据库不可用时返回 null，不影响上游默认路径
-    const override = await readEntityInfoOverride(entity, entityName)
+    const override = forceUpstream ? null : await readEntityInfoOverride(entity, entityName)
 
     let upstream: EntityInfoResult | null = null
     let upstreamError: unknown = null

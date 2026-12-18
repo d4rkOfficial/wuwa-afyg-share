@@ -7,16 +7,130 @@ import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import SubstatSlotEditor from '@/components/admin/substat-slot-editor'
+import RestoreChanges, {
+    type RestoreChangeGroup,
+    type RestoreChangeRow
+} from '@/components/admin/restore-changes'
 import WkGlyph from '@/components/wk/wk-glyph'
-import { WkButton, WkDropdown, WkIconButton, wkToast } from '@/design'
-import { upsertSubstatSet } from '@/lib/actions/substat-sets'
+import { WkButton, WkConfirm, WkDropdown, WkIconButton, wkToast } from '@/design'
+import { deleteSubstatSet, upsertSubstatSet } from '@/lib/actions/substat-sets'
 import { setSubstatSetLock } from '@/lib/actions/edit-locks'
 import { mainStatShort } from '@/lib/consts/echo-stats'
-import { createDefaultEchoPlan, createEmptyEchoPlan, validateEchoPlan } from '@/lib/utils/echo-plan'
-import type { EchoPlan, EchoPlanSlot, StandardSubstatSetRow } from '@/lib/types/db'
+import {
+    cloneEchoPlan,
+    createDefaultEchoPlan,
+    createEmptyEchoPlan,
+    validateEchoPlan
+} from '@/lib/utils/echo-plan'
+import type { EchoPlan, EchoPlanSlot, EchoStatValue, StandardSubstatSetRow } from '@/lib/types/db'
 
 function snapshot(plan: EchoPlan): string {
     return JSON.stringify(plan)
+}
+
+function statText(stat: EchoStatValue | null | undefined): string {
+    if (!stat) return '未设置'
+    return `${stat.type} ${stat.value}${stat.unit ?? ''}`
+}
+
+function statKey(stat: EchoStatValue | null | undefined): string {
+    return stat ? `${stat.type}|${stat.value}|${stat.unit ?? ''}` : ''
+}
+
+/** @desc 当前方案 → 默认推导方案的完整变化清单（按部位分组，逐项列旧值 → 新值） */
+function buildRestoreGroups(
+    current: EchoPlan,
+    target: EchoPlan,
+    note: string,
+    hasSaved: boolean
+): RestoreChangeGroup[] {
+    const groups: RestoreChangeGroup[] = []
+    const slotCount = Math.max(current.slots.length, target.slots.length)
+    for (let index = 0; index < slotCount; index++) {
+        const from = current.slots[index]
+        const to = target.slots[index]
+        if (!from && !to) continue
+        const rows: RestoreChangeRow[] = []
+        if (!from && to) {
+            rows.push({ label: '部位', before: '（无）', after: `默认部位 ${index + 1}`, kind: 'add' })
+        } else if (from && !to) {
+            rows.push({ label: '部位', before: `部位 ${index + 1}`, after: '（无）', kind: 'remove' })
+        } else if (from && to) {
+            if (from.cost !== to.cost) {
+                rows.push({
+                    label: 'Cost',
+                    before: String(from.cost),
+                    after: String(to.cost),
+                    kind: 'change'
+                })
+            }
+            if (statKey(from.mainStat) !== statKey(to.mainStat)) {
+                rows.push({
+                    label: '主词条',
+                    before: statText(from.mainStat),
+                    after: statText(to.mainStat),
+                    kind: 'change'
+                })
+            }
+            if (statKey(from.secondMainStat) !== statKey(to.secondMainStat)) {
+                rows.push({
+                    label: '副主词条',
+                    before: statText(from.secondMainStat),
+                    after: statText(to.secondMainStat),
+                    kind: 'change'
+                })
+            }
+            const fromSubs = new Map((from.substats ?? []).map((sub) => [sub.type, sub]))
+            const toSubs = new Map((to.substats ?? []).map((sub) => [sub.type, sub]))
+            const types = [...fromSubs.keys(), ...[...toSubs.keys()].filter((type) => !fromSubs.has(type))]
+            for (const type of types) {
+                const oldSub = fromSubs.get(type)
+                const newSub = toSubs.get(type)
+                if (!oldSub && newSub) {
+                    rows.push({
+                        label: `副词条「${type}」`,
+                        before: '（无）',
+                        after: statText(newSub),
+                        kind: 'add'
+                    })
+                } else if (oldSub && !newSub) {
+                    rows.push({
+                        label: `副词条「${type}」`,
+                        before: statText(oldSub),
+                        after: '（无）',
+                        kind: 'remove'
+                    })
+                } else if (oldSub && newSub && statKey(oldSub) !== statKey(newSub)) {
+                    rows.push({
+                        label: `副词条「${type}」`,
+                        before: statText(oldSub),
+                        after: statText(newSub),
+                        kind: 'change'
+                    })
+                }
+            }
+        }
+        if (rows.length > 0) groups.push({ title: `部位 ${index + 1}`, rows })
+    }
+    if (hasSaved) {
+        const rows: RestoreChangeRow[] = []
+        if (note.trim()) {
+            rows.push({
+                label: '方案备注',
+                before: note,
+                after: '（删除）',
+                kind: 'remove'
+            })
+        }
+        rows.push({
+            label: '已保存方案',
+            before: '已保存',
+            after: '（删除，回到默认推导方案）',
+            kind: 'remove'
+        })
+        groups.push({ title: '已保存记录', rows })
+    }
+    return groups
 }
 
 export default function SubstatCharacterEditor({
@@ -44,16 +158,26 @@ export default function SubstatCharacterEditor({
 }) {
     const router = useRouter()
     const [pending, startTransition] = useTransition()
+    const defaultPlan = useMemo(() => createDefaultEchoPlan(), [])
 
     const [plan, setPlan] = useState<EchoPlan>(() => initialRow?.plan ?? initialPlan ?? createDefaultEchoPlan())
+    const [note, setNote] = useState(initialRow?.note ?? '')
+    const [hasSaved, setHasSaved] = useState(Boolean(initialRow))
     const [baseline, setBaseline] = useState(() =>
         snapshot(initialRow ? initialRow.plan : createEmptyEchoPlan())
     )
     const [activeSlot, setActiveSlot] = useState(0)
+    const [confirmRestore, setConfirmRestore] = useState(false)
 
     const canWrite = isAdmin || (!locked && !globalLocked)
     const dirty = snapshot(plan) !== baseline
     const planCheck = useMemo(() => validateEchoPlan(plan), [plan])
+    const isDefaultPlan = snapshot(plan) === snapshot(defaultPlan)
+    const canRestore = isAdmin && (hasSaved || !isDefaultPlan)
+    const restorePreview = useMemo(
+        () => (confirmRestore ? buildRestoreGroups(plan, defaultPlan, note, hasSaved) : []),
+        [confirmRestore, plan, defaultPlan, note, hasSaved]
+    )
 
     // 脏状态由「当前内容 vs 基线」推导，再同步给外层的标签栏（撤回到原样时也会回到干净态）
     const dirtyRef = useRef<boolean | null>(null)
@@ -78,15 +202,39 @@ export default function SubstatCharacterEditor({
         }
         startTransition(async () => {
             // 备注字段已下线：保存时沿用库里已有的值，不覆盖既有数据
-            const result = await upsertSubstatSet({ characterName, plan, note: initialRow?.note ?? '' })
+            const result = await upsertSubstatSet({ characterName, plan, note })
             if (result.error) {
                 wkToast(result.error, 'error')
                 return
             }
             setBaseline(snapshot(plan))
+            setHasSaved(true)
             onDirtyChange?.(false)
             wkToast(`已保存「${characterName}」的标准词条方案`, 'ok')
             router.refresh()
+        })
+    }
+
+    function onRestoreDefault() {
+        if (!isAdmin || !canRestore) return
+        const hadSaved = hasSaved
+        startTransition(async () => {
+            if (hadSaved) {
+                const result = await deleteSubstatSet(characterName)
+                if (result.error) {
+                    wkToast(result.error, 'error')
+                    return
+                }
+            }
+            const next = cloneEchoPlan(defaultPlan)
+            setPlan(next)
+            setBaseline(snapshot(next))
+            setNote('')
+            setHasSaved(false)
+            setActiveSlot(0)
+            setConfirmRestore(false)
+            wkToast(hadSaved ? `已恢复「${characterName}」的默认词条方案` : '已恢复默认词条方案', 'ok')
+            if (hadSaved) router.refresh()
         })
     }
 
@@ -103,6 +251,7 @@ export default function SubstatCharacterEditor({
     }
 
     return (
+        <>
         <div className="wk-fx-shell">
                 <header className="wk-fx-top">
                     <Link href="/substat-sets" className="wk-fx-back" aria-label="返回标准词条集" title="返回标准词条集">
@@ -123,6 +272,16 @@ export default function SubstatCharacterEditor({
                             >
                                 <WkGlyph name={locked ? 'lock' : 'unlock'} className="wk-nav-icon" />
                             </WkIconButton>
+                        )}
+                        {isAdmin && (
+                            <WkButton
+                                size="sm"
+                                variant="quiet"
+                                disabled={pending || !canRestore}
+                                onClick={() => setConfirmRestore(true)}
+                            >
+                                恢复默认
+                            </WkButton>
                         )}
                         <WkButton
                             size="sm"
@@ -179,5 +338,40 @@ export default function SubstatCharacterEditor({
                     </div>
                 </div>
             </div>
+            <WkConfirm
+                open={confirmRestore}
+                title={`恢复「${characterName}」的默认词条方案？`}
+                description={
+                    hasSaved
+                        ? dirty
+                            ? '将删除已保存方案，按默认推导方案恢复；当前未保存的改动也会丢弃。不可撤销。'
+                            : '将删除已保存方案，按默认推导方案恢复。不可撤销。'
+                        : '当前没有已保存方案；将丢弃未保存的改动，恢复默认推导方案。'
+                }
+                confirmLabel="恢复默认"
+                busy={pending}
+                onClose={() => setConfirmRestore(false)}
+                onConfirm={onRestoreDefault}
+            >
+                <RestoreChanges
+                    summary={
+                        hasSaved
+                            ? '恢复后该角色回到未保存默认方案状态。'
+                            : '恢复后编辑区回到默认推导方案。'
+                    }
+                    groups={
+                        restorePreview.length > 0
+                            ? restorePreview
+                            : [
+                                  {
+                                      title: '方案变化',
+                                      rows: [],
+                                      empty: '当前方案与默认推导方案一致。'
+                                  }
+                              ]
+                    }
+                />
+            </WkConfirm>
+        </>
     )
 }

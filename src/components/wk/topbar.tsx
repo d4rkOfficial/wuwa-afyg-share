@@ -23,7 +23,10 @@ export default async function WkTopbar() {
         { key: 'entity', label: '实体信息', href: '/entity-infos', icon: 'mdi:book-open-variant' },
         { key: 'agent', label: 'AI 工作台', href: viewer.signedIn ? agentHref : '/login?redirect=/agent/user', icon: 'mdi:robot-outline' },
         ...(viewer.isAdmin
-            ? [{ key: 'users', label: '管理员管理', href: '/admin/users', icon: 'mdi:account-cog-outline' }]
+            ? [
+                  { key: 'projects', label: '工程管理', href: '/admin/projects', icon: 'mdi:clipboard-text-outline' },
+                  { key: 'users', label: '管理员管理', href: '/admin/users', icon: 'mdi:account-cog-outline' }
+              ]
             : []),
         { key: 'launcher', label: '工具箱启动器', href: '/launcher', icon: 'mdi:rocket-launch-outline' }
     ]

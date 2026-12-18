@@ -102,7 +102,7 @@ where is_admin and id not in (select grantee_id from public.admin_grants)
 on conflict do nothing;
 ```
 
-其余管理员在 `/admin/users` 按用户名授权，撤销时连坐收回其授出的权限。
+其余管理员在 `/admin/users` 按用户名授权，撤销时连坐收回其授出的权限。管理员顶栏菜单提供「工程管理」（`/admin/projects`）。
 
 ## 免费档
 

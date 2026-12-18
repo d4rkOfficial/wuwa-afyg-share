@@ -725,3 +725,172 @@
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 }
+
+/* ── 恢复默认确认弹窗：完整变化清单 ───────────────────────────────────── */
+.wk-restore-changes {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+    max-height: 46dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding-right: 2px;
+}
+
+.wk-restore-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+}
+
+.wk-restore-summary {
+    color: var(--wk-fg-2);
+    font-size: var(--wk-t-body);
+    font-weight: 600;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.wk-restore-count {
+    flex-shrink: 0;
+    color: var(--wk-fg-3);
+    font-size: var(--wk-t-meta);
+}
+
+.wk-restore-group {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+}
+
+.wk-restore-group-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    color: var(--wk-fg-2);
+    font-size: var(--wk-t-meta);
+    font-weight: 600;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.wk-restore-group-title span {
+    flex-shrink: 0;
+    padding: 0 5px;
+    border: 1px solid var(--wk-line);
+    border-radius: var(--wk-r-1);
+    color: var(--wk-fg-3);
+    font-size: var(--wk-t-meta);
+    font-weight: 400;
+}
+
+.wk-restore-empty {
+    margin: 0;
+    color: var(--wk-fg-3);
+    font-size: var(--wk-t-meta);
+}
+
+.wk-restore-list {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.wk-restore-row {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+    padding: 6px 8px;
+    border: 1px solid var(--wk-line);
+    border-left: 3px solid var(--wk-line);
+    border-radius: var(--wk-r-1);
+    background: var(--wk-s2);
+}
+
+.wk-restore-row[data-kind='remove'] {
+    border-left-color: var(--wk-danger);
+}
+
+.wk-restore-row[data-kind='add'] {
+    border-left-color: var(--wk-ok);
+}
+
+.wk-restore-row[data-kind='change'] {
+    border-left-color: var(--wk-warn);
+}
+
+.wk-restore-row-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    min-width: 0;
+}
+
+.wk-restore-tag {
+    flex-shrink: 0;
+    padding: 0 5px;
+    border: 1px solid var(--wk-line);
+    border-radius: var(--wk-r-1);
+    color: var(--wk-fg-3);
+    font-size: var(--wk-t-meta);
+    line-height: 1.5;
+}
+
+.wk-restore-tag[data-kind='remove'] {
+    border-color: color-mix(in srgb, var(--wk-danger) 45%, transparent);
+    color: var(--wk-danger);
+}
+
+.wk-restore-tag[data-kind='add'] {
+    border-color: color-mix(in srgb, var(--wk-ok) 45%, transparent);
+    color: var(--wk-ok);
+}
+
+.wk-restore-tag[data-kind='change'] {
+    border-color: color-mix(in srgb, var(--wk-warn) 45%, transparent);
+    color: var(--wk-warn);
+}
+
+.wk-restore-path {
+    min-width: 0;
+    color: var(--wk-fg);
+    font-size: var(--wk-t-meta);
+    font-weight: 600;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.wk-restore-values {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 6px;
+    min-width: 0;
+    font-size: var(--wk-t-meta);
+    line-height: 1.5;
+}
+
+.wk-restore-before {
+    min-width: 0;
+    color: var(--wk-fg-3);
+    text-decoration: line-through;
+    overflow-wrap: anywhere;
+}
+
+.wk-restore-arrow {
+    flex-shrink: 0;
+    color: var(--wk-fg-3);
+}
+
+.wk-restore-after {
+    min-width: 0;
+    color: var(--wk-fg);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}

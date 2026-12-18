@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation'
 import AdminProjects from '@/components/wk/admin-projects'
 import { WkContainer, WkPageHead, WkRoot } from '@/design'
 import { createClient, hasEnv } from '@/lib/supabase/server'
+import { isAdminUser } from '@/lib/supabase/admin'
 
 export const metadata: Metadata = {
     title: '工程管理'
@@ -29,8 +30,7 @@ export default async function AdminProjectsPage() {
     } = await supabase.auth.getUser()
     if (!user) redirect('/login?redirect=/admin/projects')
 
-    const { data: profile } = await supabase.from('profiles').select('is_admin').eq('id', user.id).maybeSingle()
-    if (!profile?.is_admin) {
+    if (!(await isAdminUser(supabase, user.id))) {
         return (
             <WkRoot>
                 <WkContainer>

@@ -3,12 +3,27 @@
 import { useEffect, useMemo, useState, useTransition, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { upsertBuffEntity } from '@/lib/actions/buff-sets'
+import { deleteBuffEntity, upsertBuffEntity } from '@/lib/actions/buff-sets'
 import { setBuffSetLock } from '@/lib/actions/edit-locks'
-import { WkButton, WkDialog, WkDropdown, WkField, WkIconButton, WkInput, WkSegmented, wkToast } from '@/design'
+import {
+    WkButton,
+    WkConfirm,
+    WkDialog,
+    WkDropdown,
+    WkField,
+    WkIconButton,
+    WkInput,
+    WkSegmented,
+    wkToast
+} from '@/design'
 import WkGlyph from '@/components/wk/wk-glyph'
+import RestoreChanges, {
+    type RestoreChangeGroup,
+    type RestoreChangeRow
+} from '@/components/admin/restore-changes'
 import type { SegmentedOption } from '@/ui'
 import {
+    BUFF_ENTITY_LABELS,
     BUFF_ZONE_MAP,
     ZONE_NO_OVERRIDE_IDS,
     BUFF_ZONE_SECTION_VIEWS,
@@ -165,6 +180,85 @@ function toBuffRows(rows: BuffSetRow[]): BuffRow[] {
     }))
 }
 
+const BUFF_SCOPE_TEXT: Record<BuffScope, string> = {
+    self: '自己',
+    self_except: '队友',
+    team: '全队',
+    effect_only: '效应'
+}
+
+/** @desc 当前草稿 / 已保存内容 → 默认空 Buff 集的完整删除清单 */
+function buildBuffRestoreGroups(
+    savedRows: BuffSetRow[],
+    savedFolders: BuffFolderRow[],
+    draftRows: BuffRow[]
+): RestoreChangeGroup[] {
+    type Entry = { saved?: BuffSetRow; draft?: BuffRow }
+    const byName = new Map<string, Entry>()
+    for (const row of savedRows) {
+        const key = row.buff_name.trim() || '（未命名 Buff）'
+        byName.set(key, { saved: row })
+    }
+    for (const row of draftRows) {
+        const key = row.buffName.trim() || '（未命名 Buff）'
+        const previous = byName.get(key)
+        byName.set(key, { ...previous, draft: row })
+    }
+    const buffRows: RestoreChangeRow[] = [...byName.entries()]
+        .sort(([a], [b]) => a.localeCompare(b, 'zh-Hans-CN'))
+        .map(([name, entry]) => {
+            if (entry.draft) {
+                const meta = `${BUFF_SCOPE_TEXT[entry.draft.scope] ?? entry.draft.scope} · ${entry.draft.zones.length} 个乘区`
+                return {
+                    label: entry.draft.buffName.trim() || '（未命名 Buff）',
+                    before: `${meta}${entry.saved ? '' : ' · 未保存'}`,
+                    after: '（无）',
+                    kind: 'remove' as const
+                }
+            }
+            const saved = entry.saved!
+            return {
+                label: name,
+                before: `${BUFF_SCOPE_TEXT[saved.scope] ?? saved.scope} · ${(saved.buff_set ?? []).length} 个乘区 · 已保存`,
+                after: '（无）',
+                kind: 'remove' as const
+            }
+        })
+
+    const folderNames = new Set<string>()
+    for (const folder of savedFolders) {
+        if (folder.name.trim()) folderNames.add(folder.name.trim())
+    }
+    for (const row of savedRows) {
+        const folder = buffFolderName(row.buff_name).trim()
+        if (folder) folderNames.add(folder)
+    }
+    for (const row of draftRows) {
+        const folder = buffFolderName(row.buffName).trim()
+        if (folder) folderNames.add(folder)
+    }
+    const folderRows: RestoreChangeRow[] = [...folderNames]
+        .sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'))
+        .map((name) => ({
+            label: name,
+            before: '分组',
+            after: '（无）',
+            kind: 'remove' as const
+        }))
+
+    const groups: RestoreChangeGroup[] = [
+        {
+            title: 'Buff 条目',
+            rows: buffRows,
+            empty: '没有 Buff 条目。'
+        }
+    ]
+    if (folderRows.length > 0) {
+        groups.push({ title: '分组', rows: folderRows })
+    }
+    return groups
+}
+
 export default function BuffEntityEditor({
     initial,
 
@@ -194,6 +288,17 @@ export default function BuffEntityEditor({
     useEffect(() => {
         onDirtyChange?.(dirty)
     }, [dirty, onDirtyChange])
+    const [confirmRestore, setConfirmRestore] = useState(false)
+    const hasRestoreContent =
+        buffs.length > 0 || initial.buffs.length > 0 || (initial.folders?.length ?? 0) > 0
+    const canRestore = isAdmin && hasRestoreContent
+    const restoreGroups = useMemo(
+        () =>
+            confirmRestore
+                ? buildBuffRestoreGroups(initial.buffs, initial.folders ?? [], buffs)
+                : [],
+        [confirmRestore, initial.buffs, initial.folders, buffs]
+    )
 
     function run(fn: () => Promise<unknown>): Promise<boolean> {
         return new Promise((resolve) => {
@@ -546,6 +651,25 @@ export default function BuffEntityEditor({
         })
     }
 
+    function onRestoreDefault() {
+        if (!isAdmin || !canSave) return
+        const name = entityName.trim()
+        if (!name) return
+        startTransition(async () => {
+            const result = await deleteBuffEntity(entityType, name)
+            if (result.error) {
+                wkToast(result.error, 'error')
+                return
+            }
+            setBuffs([])
+            setActiveBuffIdx(null)
+            setExpandedZoneIdx(null)
+            setConfirmRestore(false)
+            wkToast(`已恢复「${name}」的默认 Buff 集`, 'success')
+            router.refresh()
+        })
+    }
+
     // ── AI ──
     // 把 AI 生成的 buffs 应用到列表（数字 → 字符串草稿）
         // 整体替换：用 AI 结果替换整个列表
@@ -598,6 +722,16 @@ export default function BuffEntityEditor({
                             >
                                 <WkGlyph name={locked ? 'lock' : 'unlock'} className="wk-nav-icon" />
                             </WkIconButton>
+                        )}
+                        {isAdmin && (
+                            <WkButton
+                                size="sm"
+                                variant="quiet"
+                                disabled={pending || !canRestore}
+                                onClick={() => setConfirmRestore(true)}
+                            >
+                                恢复默认
+                            </WkButton>
                         )}
                         <WkButton
                             size="sm"
@@ -1222,6 +1356,23 @@ export default function BuffEntityEditor({
             >
                 <div style={{ maxHeight: '60dvh', overflowY: 'auto' }}>{zoneAddContent()}</div>
             </WkDialog>
+
+            <WkConfirm
+                open={confirmRestore}
+                title={`恢复「${entityName}」的默认 Buff 集？`}
+                description={`当前编辑：${BUFF_ENTITY_LABELS[entityType]}。将清空该范围的 Buff 与分组；恢复后没有任何 Buff。不可撤销。${
+                    dirty ? '当前未保存的改动也会丢弃。' : ''
+                }`}
+                confirmLabel="恢复默认"
+                busy={pending}
+                onClose={() => setConfirmRestore(false)}
+                onConfirm={onRestoreDefault}
+            >
+                <RestoreChanges
+                    summary="以下内容将全部变为默认的空 Buff 集。"
+                    groups={restoreGroups}
+                />
+            </WkConfirm>
 
             {refTargetIdx !== null && (
                 <BuffRefModal

@@ -10,6 +10,7 @@
 
 import { cache } from 'react'
 import { createClient, hasEnv } from '@/lib/supabase/server'
+import { isAdminUser } from '@/lib/supabase/admin'
 import { LOCKED_STATE, buffLockKey, entityInfoLockKey } from '@/lib/edit-locks.shared'
 import type { EditLocksSnapshot } from '@/lib/edit-locks.shared'
 
@@ -76,9 +77,7 @@ export async function loadEditLocks(supabase?: DbClient): Promise<EditLocksSnaps
 }
 
 export async function isAdminUserId(supabase: DbClient, userId: string | undefined | null): Promise<boolean> {
-    if (!userId) return false
-    const { data } = await supabase.from('profiles').select('is_admin').eq('id', userId).maybeSingle()
-    return !!data?.is_admin
+    return isAdminUser(supabase, userId)
 }
 
 export interface ViewerLocks {
@@ -154,4 +153,3 @@ export async function authorizeSubstatSetEdit(
     }
     return { ok: true }
 }
-
