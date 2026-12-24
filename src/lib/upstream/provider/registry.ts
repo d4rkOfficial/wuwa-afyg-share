@@ -1,10 +1,14 @@
 // ── 数据适配器注册表与选择 ───────────────────────────────────────────────
 // 应用可通过 getProvider() 获得当前选中的上游适配器，其余代码完全不必感知
-// 具体上游。注册新的上游只需在 REGISTRY 增加一个 factory 即可。
+// 具体上游。默认 auto 为 nanoka 主源、encore 回退的复合适配器，图标再由库街区 wiki 补齐；
+// 注册新的上游只需在 REGISTRY 增加一个 factory 即可。
 // 移植自 wuwa-afyg-tool/src/lib/api/provider/index.ts，去除对 $app/environment 的依赖。
 
 import type { DataProvider } from './types'
 import { nanokaProvider } from './nanoka'
+import { encoreProvider } from './encore'
+import { createCompositeProvider } from './composite'
+import { kurobbsIconSource } from './kurobbs/icons'
 
 const PROVIDER_KEY = 'wuwa-afyg:data-provider'
 
@@ -14,16 +18,36 @@ interface ProviderFactory {
     create: () => DataProvider
 }
 
+const autoProvider = createCompositeProvider(
+    nanokaProvider,
+    encoreProvider,
+    {
+        id: 'auto',
+        label: 'Nanoka → Encore'
+    },
+    kurobbsIconSource
+)
+
 // 在此注册新的上游适配器：
 export const REGISTRY: ProviderFactory[] = [
+    {
+        id: autoProvider.id,
+        label: autoProvider.label,
+        create: () => autoProvider
+    },
     {
         id: nanokaProvider.id,
         label: nanokaProvider.label,
         create: () => nanokaProvider
+    },
+    {
+        id: encoreProvider.id,
+        label: encoreProvider.label,
+        create: () => encoreProvider
     }
 ]
 
-const DEFAULT_ID = 'nanoka'
+const DEFAULT_ID = 'auto'
 
 let _forcedId: string | undefined
 
@@ -59,7 +83,7 @@ export function providerIdFromUrl(url: URL): string | undefined {
 
 /**
  * 生成附加在本地 API 路径上的 ?provider= 查询片段（客户端用）。
- * 默认上游 nanoka 返回空串（不附加），切换后才附加，保持兼容。
+ * 默认复合上游返回空串（不附加），切换后才附加，保持兼容。
  */
 export function providerQuery(): string {
     const id = getCurrentProviderId()
@@ -91,7 +115,7 @@ export function setProvider(id: string): void {
     }
 }
 
-/** 清除选择，回到默认上游（nanoka）。 */
+/** 清除选择，回到默认复合上游。 */
 export function resetProvider(): void {
     _forcedId = undefined
     if (isBrowser) {

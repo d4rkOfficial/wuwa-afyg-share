@@ -3,6 +3,7 @@
 // 服务端没有 localStorage：版本缓存只写浏览器端，服务端保留进程内版本。
 
 import type { NanokaManifest } from './types'
+import { UpstreamHttpError, UpstreamNotFoundError } from '@/lib/upstream/errors'
 
 export const NANOKA_BASE = 'https://static.nanoka.cc'
 export const ZH_DATA_BASE = `${NANOKA_BASE}/ww`
@@ -76,7 +77,10 @@ export async function ensureVersion() {
 
 export async function fetchManifest(): Promise<NanokaManifest> {
     const res = await fetch(`${NANOKA_BASE}/manifest.json`)
-    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    if (!res.ok) {
+        if (res.status === 404) throw new UpstreamNotFoundError(`HTTP 404: ${NANOKA_BASE}/manifest.json`)
+        throw new UpstreamHttpError(res.status, `${NANOKA_BASE}/manifest.json`)
+    }
     return res.json()
 }
 

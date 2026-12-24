@@ -1,6 +1,6 @@
 // ── 上游数据统一入口 ──────────────────────────────────────────────────────
-// share 所有「读取上游游戏数据」的地方都经过这里，直连上游（nanoka），
-// 与 wuwa-afyg-tool 同源逻辑。
+// share 所有「读取上游游戏数据」的地方都经过这里，默认通过复合 provider 读取：
+// 列表与详情以 nanoka 为主，仅在 404 或实体不存在时回退 encore；缺失图标由 encore 补齐。
 //
 // 对外入口：
 // | 函数 | 用途 |
@@ -13,6 +13,7 @@
 import type { BuffEntityType } from '@/lib/types/db'
 import { getProvider } from './provider/registry'
 import { isGameEntity, type EntityInfo, type GameEntity, type ImageEntity } from './types'
+import { isUpstreamNotFoundError } from './errors'
 
 export interface ToolListEntry {
     name: string
@@ -67,8 +68,7 @@ const normalizeEntity = (entity: GameEntity | BuffEntityType): GameEntity => {
     return 'echo-set'
 }
 
-const isNotFoundError = (error: unknown): boolean =>
-    error instanceof Error && /not found/i.test(error.message)
+const isNotFoundError = (error: unknown): boolean => isUpstreamNotFoundError(error)
 
 // 工坊实体数据一律中文：无论上游 provider 是否支持多语言，这里固定请求 zh。
 // 早期版本有 ?lang= 开关，现已收敛；保留常量便于以后一眼看出这里是刻意写死的。

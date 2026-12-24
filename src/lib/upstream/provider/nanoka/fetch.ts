@@ -4,10 +4,14 @@
 // fetchDetailPair：中文详情（计算基准）+ 目标语言详情（翻译数据），语言不存在时回退中文。
 
 import { getDataBase, getWWVersion, ZH_DATA_BASE, ensureVersion } from './consts'
+import { UpstreamHttpError, UpstreamNotFoundError } from '@/lib/upstream/errors'
 
 const fetchJson = async <T>(url: string): Promise<T> => {
     const res = await fetch(url)
-    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    if (!res.ok) {
+        if (res.status === 404) throw new UpstreamNotFoundError(`HTTP 404: ${url}`)
+        throw new UpstreamHttpError(res.status, url)
+    }
     return res.json()
 }
 
